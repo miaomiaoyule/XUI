@@ -2220,14 +2220,16 @@ Gdiplus::Bitmap * CDUIRenderEngine::GenerateThumbnail(Gdiplus::Bitmap *pBmp, con
 	return pBmpThumb;
 }
 
-Gdiplus::Bitmap * CDUIRenderEngine::GenerateReflectionBitmap(Gdiplus::Bitmap *pBmp, const CDUISize &szGenerate,
+Gdiplus::Bitmap * CDUIRenderEngine::GenerateReflectionBitmap(Gdiplus::Bitmap *pBmp,
 	float fReflectRatio, float fMaxAlpha, float fVertPow, float fSideAlpha, float fSidePow,
-	float fDotRadiusRatio, Gdiplus::ARGB dwDotColor)
+	float fDotRadiusRatio, Gdiplus::ARGB dwDotColor, bool bIncludeSource)
 {
-	if (pBmp == nullptr || szGenerate.cx <= 0 || szGenerate.cy <= 0) return nullptr;
+	if (pBmp == nullptr) return nullptr;
 
-	const int nW = szGenerate.cx;
-	const int nSrcH = szGenerate.cy;
+	//图标区尺寸 = 源图尺寸，1:1 不缩放
+	const int nW = pBmp->GetWidth();
+	const int nSrcH = pBmp->GetHeight();
+	if (nW <= 0 || nSrcH <= 0) return nullptr;
 
 	int nRefH = static_cast<int>(nSrcH * fReflectRatio + 0.5f);
 	if (nRefH < 1) return nullptr;
@@ -2239,18 +2241,32 @@ Gdiplus::Bitmap * CDUIRenderEngine::GenerateReflectionBitmap(Gdiplus::Bitmap *pB
 	if (fVertPow <= 0.0f) fVertPow = 1.0f;
 	if (fSidePow <= 0.0f) fSidePow = 1.0f;
 
-	//1) 源图标统一转成 32bppARGB（直通 alpha）并缩放到目标尺寸
+	//1) 源图标统一转成 32bppARGB（直通 alpha），1:1 拷贝，不缩放不变形
 	Gdiplus::Bitmap bmpSource(nW, nSrcH, PixelFormat32bppARGB);
 	if (Gdiplus::Ok != bmpSource.GetLastStatus()) return nullptr;
 	{
 		Gdiplus::Graphics gs(&bmpSource);
-		gs.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
-		gs.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHighQuality);
 		gs.DrawImage(pBmp, 0, 0, nW, nSrcH);
 	}
 
-	//2) 倒影位图（预乘 alpha，与 XUI 其它位图一致）
-	Gdiplus::Bitmap *pBmpReflect = new Gdiplus::Bitmap(nW, nRefH, PixelFormat32bppPARGB);
+	//圆点（运行指示灯）：fDotRadiusRatio > 0 时需要圆点；包含原图时在原图与
+	//倒影之间留出占位区域（原图与倒影不再紧挨），区域高度 = 直径 + 上下各
+	//1 像素羽化；dwDotColor 不为 0 才真实渲染，为 0 只占位不渲染
+	bool bDotZone = (fDotRadiusRatio > 0.0f && bIncludeSource);
+	float fDotR = 0.0f;
+	int nDotH = 0;
+	if (fDotRadiusRatio > 0.0f)
+	{
+		fDotR = nW * fDotRadiusRatio;
+		if (fDotR < 1.0f) fDotR = 1.0f;
+		if (bDotZone) nDotH = static_cast<int>(fDotR * 2.0f + 0.5f) + 2;
+	}
+
+	//2) 输出位图（预乘 alpha，与 XUI 其它位图一致）
+	//bIncludeSource 为 true 时输出 = 原图 + 圆点占位 + 下方倒影，否则仅倒影
+	const int nSrcTop = bIncludeSource ? (nSrcH + nDotH) : 0;
+	const int nDstH = nSrcTop + nRefH;
+	Gdiplus::Bitmap *pBmpReflect = new Gdiplus::Bitmap(nW, nDstH, PixelFormat32bppPARGB);
 	if (pBmpReflect == nullptr || Gdiplus::Ok != pBmpReflect->GetLastStatus())
 	{
 		MMSafeDelete(pBmpReflect);
@@ -2260,7 +2276,7 @@ Gdiplus::Bitmap * CDUIRenderEngine::GenerateReflectionBitmap(Gdiplus::Bitmap *pB
 	Gdiplus::BitmapData dataSrc = {};
 	Gdiplus::BitmapData dataDst = {};
 	Gdiplus::Rect rcSrc(0, 0, nW, nSrcH);
-	Gdiplus::Rect rcDst(0, 0, nW, nRefH);
+	Gdiplus::Rect rcDst(0, 0, nW, nDstH);
 
 	if (Gdiplus::Ok != bmpSource.LockBits(&rcSrc, Gdiplus::ImageLockModeRead, PixelFormat32bppARGB, &dataSrc))
 	{
@@ -2279,15 +2295,35 @@ Gdiplus::Bitmap * CDUIRenderEngine::GenerateReflectionBitmap(Gdiplus::Bitmap *pB
 	const float fCx = (nW - 1) * 0.5f;			//图标水平中心
 	const float fHalfW = (fCx > 0.0f) ? fCx : 1.0f;
 
+	//原图区域：源是直通 alpha，输出是预乘 alpha，逐像素预乘后复制到输出顶部
+	if (bIncludeSource)
+	{
+		for (int y = 0; y < nSrcH; ++y)
+		{
+			const BYTE *pSrc = pSrcBase + static_cast<size_t>(y) * dataSrc.Stride;
+			BYTE *pDst = pDstBase + static_cast<size_t>(y) * dataDst.Stride;
+			for (int x = 0; x < nW; ++x)
+			{
+				const BYTE *ps = pSrc + static_cast<size_t>(x) * 4;
+				BYTE *pd = pDst + static_cast<size_t>(x) * 4;
+				const DWORD dwA = ps[3];
+				pd[0] = static_cast<BYTE>((ps[0] * dwA + 127) / 255);	//B
+				pd[1] = static_cast<BYTE>((ps[1] * dwA + 127) / 255);	//G
+				pd[2] = static_cast<BYTE>((ps[2] * dwA + 127) / 255);	//R
+				pd[3] = static_cast<BYTE>(dwA);							//A
+			}
+		}
+	}
+
 	for (int y = 0; y < nRefH; ++y)
 	{
 		//垂直衰减：0 = 紧贴图标（接缝），1 = 倒影最远端
 		float fV = 1.0f - static_cast<float>(y) / static_cast<float>(nRefH);
 		if (fVertPow != 1.0f) fV = powf(fV, fVertPow);
 
-		//垂直镜像：倒影第 y 行取源图倒数第 y 行
+		//垂直镜像：倒影第 y 行取源图倒数第 y 行，写在原图区域下方
 		const BYTE *pSrc = pSrcBase + static_cast<size_t>(nSrcH - 1 - y) * dataSrc.Stride;
-		BYTE *pDst = pDstBase + static_cast<size_t>(y) * dataDst.Stride;
+		BYTE *pDst = pDstBase + static_cast<size_t>(nSrcTop + y) * dataDst.Stride;
 
 		for (int x = 0; x < nW; ++x)
 		{
@@ -2317,23 +2353,28 @@ Gdiplus::Bitmap * CDUIRenderEngine::GenerateReflectionBitmap(Gdiplus::Bitmap *pB
 
 	bmpSource.UnlockBits(&dataSrc);
 
-	//3) 倒影中心的圆点（运行指示灯），画在倒影之上，1 像素羽化边，fDotRadiusRatio == 0 时不画
-	if (fDotRadiusRatio > 0.0f)
+	//3) 圆点：包含原图时画在原图与倒影之间的占位区域中心，仅倒影时画在倒影
+	//中心；dwDotColor == 0 时只留出占位区域，不真实渲染
+	if (fDotRadiusRatio > 0.0f && 0 != dwDotColor)
 	{
-		float fDotR = nW * fDotRadiusRatio;
-		if (fDotR < 1.0f) fDotR = 1.0f;
 		float fDotCx = (nW - 1) * 0.5f;
-		float fDotCy = (nRefH - 1) * 0.5f;
+		float fDotCy = bDotZone
+			? (static_cast<float>(nSrcH) + static_cast<float>(nDotH) * 0.5f)
+			: ((nRefH - 1) * 0.5f);
 
 		BYTE cbA = (BYTE)((dwDotColor >> 24) & 0xFF);
 		BYTE cbR = (BYTE)((dwDotColor >> 16) & 0xFF);
 		BYTE cbG = (BYTE)((dwDotColor >> 8) & 0xFF);
 		BYTE cbB = (BYTE)(dwDotColor & 0xFF);
 
+		//占位模式下圆点连同羽化都收在占位区域内，不会越进原图和倒影
+		int nZoneTop = bDotZone ? nSrcH : 0;
+		int nZoneBottom = bDotZone ? (nSrcH + nDotH - 1) : (nDstH - 1);
+
 		int nLeft = max(0, static_cast<int>(fDotCx - fDotR - 1.0f));
 		int nRight = min(nW - 1, static_cast<int>(fDotCx + fDotR + 1.0f));
-		int nTop = max(0, static_cast<int>(fDotCy - fDotR - 1.0f));
-		int nBottom = min(nRefH - 1, static_cast<int>(fDotCy + fDotR + 1.0f));
+		int nTop = max(nZoneTop, static_cast<int>(fDotCy - fDotR - 1.0f));
+		int nBottom = min(nZoneBottom, static_cast<int>(fDotCy + fDotR + 1.0f));
 
 		for (int y = nTop; y <= nBottom; ++y)
 		{

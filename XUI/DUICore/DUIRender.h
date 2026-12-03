@@ -67,23 +67,28 @@ public:
 	static Gdiplus::Bitmap * GenerateThumbnail(Gdiplus::Bitmap *pBmp, const CDUISize &szGenerate);
 
 	//************************************
-	// Description:	生成图标倒影位图（宽 = szGenerate.cx，高 = szGenerate.cy * fReflectRatio）
-	// pBmp			: 图标位图（任意格式，内部统一转 32bppARGB 并缩放到 szGenerate）
-	// szGenerate	: 图标显示尺寸；倒影宽度与之相同
+	// Description:	生成图标倒影位图，尺寸由 pBmp 决定，生成“图标区 + 圆点区 + 倒影区”
+	// pBmp			: 图标位图（任意格式，内部统一转 32bppARGB，1:1 不缩放，
+	//				  其宽高即图标区宽高）
 	// fReflectRatio: 倒影高 / 图标高（0.3~0.6 常用），倒影不会超过图标自身高度
 	// fMaxAlpha	: 倒影最实处（贴图标边的水平中心）的不透明度（0~1）
 	// fVertPow		: 垂直衰减指数，1 = 线性，>1 消失更快
 	// fSideAlpha	: 两侧包络底限（0~1）。1.0 = 整行均匀（基础镜面）；
 	//				  0.35 = 水平中心最深、向两侧递减且边缘保留 35%
 	// fSidePow		: 向两侧递减的曲线指数，1 = 线性，>1 中心更集中
-	// fDotRadiusRatio: 倒影中心圆点（类似 macOS 的运行指示灯）的半径 / 倒影宽度，
-	//				  0 = 不画圆点（默认）；0.06 = 直径约为宽度的 12%
-	// dwDotColor	: 圆点颜色（ARGB，含 alpha），仅在 fDotRadiusRatio > 0 时生效
-	// 返回: 32bppPARGB 倒影位图，调用方负责 delete；失败返回 nullptr
+	// fDotRadiusRatio: 分离圆点（类似 macOS 的运行指示灯）的半径 / 图标宽度，
+	//				  0 = 无圆点（默认）；0.06 = 直径约为宽度的 12%。
+	//				  >0 且包含原图时，原图与倒影之间留出圆点占位区域（不再紧挨）
+	// dwDotColor	: 圆点颜色（ARGB，含 alpha）；不为 0 才真实渲染圆点，
+	//				  为 0 只留出占位区域不渲染
+	// bIncludeSource: true = 输出图上方包含原图、下方为倒影（有圆点时中间隔开，
+	//				  输出高度 = 图标高 + 圆点占位高 + 倒影高）；
+	//				  false = 仅倒影（默认，输出高度 = 倒影高）
+	// 返回: 32bppPARGB 位图，调用方负责 delete；失败返回 nullptr
 	//************************************
-	static Gdiplus::Bitmap * GenerateReflectionBitmap(Gdiplus::Bitmap *pBmp, const CDUISize &szGenerate,
+	static Gdiplus::Bitmap * GenerateReflectionBitmap(Gdiplus::Bitmap *pBmp,
 		float fReflectRatio = 0.45f, float fMaxAlpha = 0.45f, float fVertPow = 1.3f, float fSideAlpha = 0.35f, float fSidePow = 1.5f,
-		float fDotRadiusRatio = 0.0f, Gdiplus::ARGB dwDotColor = 0xFFF5F5F5);
+		float fDotRadiusRatio = 0.0f, Gdiplus::ARGB dwDotColor = 0xFFF5F5F5, bool bIncludeSource = false);
 	static HBITMAP CopyBitmap(HDC hDC, const CDUIRect &rcItem, Gdiplus::ARGB dwFilterColor = 0);
 	static HBITMAP CopyBitmap(HBITMAP hBitmap, Gdiplus::ARGB dwFilterColor = 0, bool bDisablePallete = false, float fAlpha = 1.0);
 	static Gdiplus::Bitmap * GetAlphaBitmap(HBITMAP hBitmap, bool bPreMultiplyArgb = true);
