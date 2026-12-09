@@ -155,6 +155,8 @@ protected:
 
 	//paint
 protected:
+	void PaintItemColor(HDC hDC) override;
+	void PaintItemImage(HDC hDC) override;
 	void PaintLine(HDC hDC) override;
 	void PaintLineOnListType(HDC hDC) override;
 
