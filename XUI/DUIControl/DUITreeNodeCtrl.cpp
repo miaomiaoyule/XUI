@@ -1135,20 +1135,6 @@ bool CDUITreeNodeCtrl::SaveAttribute(tinyxml2::XMLElement *pNode, bool bIncludeC
 	return bRes;
 }
 
-void CDUITreeNodeCtrl::PaintItemColor(HDC hDC)
-{
-	if ((m_cbControlStatus & ControlStatus_Hot) && GetChildNodeCount() > 0) return;
-
-	return __super::PaintItemColor(hDC);
-}
-
-void CDUITreeNodeCtrl::PaintItemImage(HDC hDC)
-{
-	if ((m_cbControlStatus & ControlStatus_Hot) && GetChildNodeCount() > 0) return;
-
-	return __super::PaintItemImage(hDC);
-}
-
 void CDUITreeNodeCtrl::PaintLine(HDC hDC)
 {
 	if (NULL == m_pCheckExpandCtrl

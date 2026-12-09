@@ -955,6 +955,7 @@ void CDUIListItemCtrl::PaintText(HDC hDC)
 
 void CDUIListItemCtrl::PaintItemColor(HDC hDC)
 {
+	CDUIRect rcBackRange = GetBackRange();
 	auto ListInfo = GetItemStyleInfo();
 	CDUIAttributeColorSwitch *pAttribute = NULL;
 
@@ -964,7 +965,7 @@ void CDUIListItemCtrl::PaintItemColor(HDC hDC)
 	}
 	else if (IsSelected())
 	{
-		if (m_cbControlStatus & ControlStatus_Hot)
+		if ((m_cbControlStatus & ControlStatus_Hot) && rcBackRange.PtInRect(m_pWndOwner->GetMousePosLast()))
 		{
 			pAttribute = ListInfo.pAttributeItemStatusColorSelHot;
 		}
@@ -975,7 +976,7 @@ void CDUIListItemCtrl::PaintItemColor(HDC hDC)
 	}
 	else
 	{
-		if (m_cbControlStatus & ControlStatus_Hot)
+		if ((m_cbControlStatus & ControlStatus_Hot) && rcBackRange.PtInRect(m_pWndOwner->GetMousePosLast()))
 		{
 			pAttribute = ListInfo.pAttributeItemStatusColorHot;
 		}
@@ -1013,12 +1014,12 @@ void CDUIListItemCtrl::PaintItemColor(HDC hDC)
 		nSize = max(nSize, rcBorder.right);
 		nSize = max(nSize, rcBorder.bottom);
 
-		pAttribute->FillRoundRect(hDC, GetBackRange(), nSize, rcBorderRound);
+		pAttribute->FillRoundRect(hDC, rcBackRange, nSize, rcBorderRound);
 
 		return;
 	}
 
-	pAttribute->FillRect(hDC, GetBackRange());
+	pAttribute->FillRect(hDC, rcBackRange);
 
 	return;
 }

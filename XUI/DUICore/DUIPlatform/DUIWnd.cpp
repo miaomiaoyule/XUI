@@ -86,8 +86,13 @@ bool CDUIWnd::SetTimer(CDUIPropertyObject *pPropObj, UINT uTimerID, UINT uElapse
 					return true;
 				}
 #else
-				if (::SetTimer(m_hWnd, TimerInfo.uWinTimer, uElapse, NULL))
+				//the killed timer has released its old win32 id and that id may
+				//already be reused by another live timer, ask windows for a fresh
+				//unique id instead of seting the stale one back
+				UINT_PTR uWinTimer = ::SetTimer(m_hWnd, 0, uElapse, NULL);
+				if (0 != uWinTimer)
 				{
+					TimerInfo.uWinTimer = (UINT)uWinTimer;
 					TimerInfo.bKilled = false;
 					return true;
 				}
@@ -113,10 +118,12 @@ bool CDUIWnd::SetTimer(CDUIPropertyObject *pPropObj, UINT uTimerID, UINT uElapse
 
 	TimerInfo.uWinTimer = (UINT)uSdlTimer;
 #else
-	m_uTimerID = (++m_uTimerID) % 0xF0; //0xf1-0xfe特殊用途
-	if (false == ::SetTimer(m_hWnd, m_uTimerID, uElapse, NULL)) return false;
+	//let windows allocate a unique timer id for the window: no manual
+	//counter, no 0xF0 wrap around, no collision between live timers
+	UINT_PTR uWinTimer = ::SetTimer(m_hWnd, 0, uElapse, NULL);
+	if (0 == uWinTimer) return false;
 
-	TimerInfo.uWinTimer = m_uTimerID;
+	TimerInfo.uWinTimer = (UINT)uWinTimer;
 #endif
 
 	m_vecTimers.push_back(TimerInfo);
@@ -338,7 +345,6 @@ LRESULT CDUIWnd::OnCreate(WPARAM wParam, LPARAM lParam)
 	m_hDCPaint = ::GetDC(m_hWnd);
 	CMMDragDrop::UnRegister();
 #endif
-	m_uTimerID = 0x1000;
 	m_bMouseTracking = false;
 	m_bRefreshToolTipNeeded = false;
 	m_bRefreshViewNeeded = false;
