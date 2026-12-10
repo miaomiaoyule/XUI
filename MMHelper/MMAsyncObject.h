@@ -56,6 +56,7 @@ public:
 	//you should call init and uninit on uithread
 	virtual bool Init();
 	virtual bool UnInit();
+	virtual bool IsInited() { return IsWindow(m_hWndAsync); }
 	virtual HWND GetWndHandle() { return m_hWndAsync; }
 	virtual bool PostMessage(UINT uMsg, WPARAM wParam, LPARAM lParam);
 	virtual bool SendMessage(UINT uMsg, WPARAM wParam, LPARAM lParam);

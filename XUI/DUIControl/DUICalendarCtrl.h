@@ -5,6 +5,9 @@
 #pragma pack(1)
 
 //////////////////////////////////////////////////////////////////////////
+typedef std::function<void(CDUIListItemCtrl *pDay, int nYear, int nMonth, int nDay)> OnConstructDay;
+
+//////////////////////////////////////////////////////////////////////////
 class XUI_API CDUICalendarWnd : public CDUIPopupWnd
 {
 	MMDeclare_Super(CDUIPopupWnd)
@@ -112,7 +115,8 @@ protected:
 	CDUIListViewCtrl *					m_pListDayCtrl1 = NULL;
 	CDUIListViewCtrl *					m_pListDayCtrl2 = NULL;
 
-	tagDuiCalendarCmd					m_CalendarCmd;
+	tagDuiCalendarCmd					m_CalendarCur;
+	OnConstructDay						m_pConstructDayCallBack;
 
 	static LPCTSTR						m_szWeekDayAttriName[Dui_Count_WeekDay];
 
@@ -132,6 +136,7 @@ public:
 
 	//basic
 	bool SetWndOwner(CDUIWnd *pWndOwner) override;
+	bool DoPaint(HDC hDC, bool bGenerateBmp = false) override;
 
 	//calendar;
 	virtual bool IsHeaderVisible();
@@ -182,8 +187,10 @@ public:
 	virtual void SetColorResSwitchHotDayBk(const vector<CMMString> &vecResSwitch);
 	virtual void SetColorResSwitchSelDayBk(const vector<CMMString> &vecResSwitch);
 	virtual void SetColorResSwitchTodayBk(const vector<CMMString> &vecResSwitch);
-	virtual tagDuiCalendarCmd GetCalendarSelect();
-	virtual void SetCalendarSelect(tagDuiCalendarCmd tTime);
+	virtual tagDuiCalendarCmd GetCalendarCur();
+	virtual void SetCalendarCur(tagDuiCalendarCmd CalendarCmd);
+	virtual void SwitchYearMonth(bool bPre);
+	virtual void SwitchYearMonth(int nYear, int nMonth);
 
 	//weekday 1-7
 	virtual CMMString GetMondayText();
@@ -195,13 +202,12 @@ public:
 	virtual CMMString GetSundayText();
 	virtual CMMString GetWeekText(int nWeekDay);
 
-	//method
-protected:
-	//child
-	bool InsertChild(CDUIControlBase *pChild, int nPos = -1) override;
+	//callback
+	virtual void AttatchConstructDayCallback(OnConstructDay pOnConstructDay);
 
 	//proprety
 protected:
+	bool InsertChild(CDUIControlBase *pChild, int nPos = -1) override;
 	void InitProperty() override;
 	void InitComplete() override;
 	bool SaveAttribute(tinyxml2::XMLElement *pNode, bool bIncludeChild = true) override;
@@ -211,6 +217,7 @@ protected:
 	void OnDuiMouseWheel(const DuiNotify &Notify);
 	void OnDuiItemSelected(const DuiNotify &Notify);
 	void OnDuiItemClick(const DuiNotify &Notify);
+	void OnDuiTabSelectChanged(const DuiNotify &Notify);
 	void OnDuiBtnLeft(const DuiNotify &Notify);
 	void OnDuiBtnRight(const DuiNotify &Notify);
 	void OnDuiBtnYear(const DuiNotify &Notify);
@@ -238,11 +245,10 @@ protected:
 	int GetMonthDays(int nYear, int nMonth);
 	bool GetPreYearMonth(IN int nYear, IN int nMonth, OUT int &nYearOut, OUT int &nMonthOut);
 	bool GetNextYearMonth(IN int nYear, IN int nMonth, OUT int &nYearOut, OUT int &nMonthOut);
+	void PerformSelectDay(CDUIListViewCtrl *pListDays, int nYear, int nMonth, int nDay);
 
 	//help
 protected:
-	void SwitchYearMonth(bool bPre);
-	void SwitchYearMonth(int nYear, int nMonth);
 	void PopupYearMonthWnd(bool bYear);
 };
 

@@ -72,6 +72,7 @@ protected:
 	HBITMAP										m_hBmpBackgroundOld = NULL;
 	HBITMAP										m_hBmpBackground = NULL;
 	LPBYTE										m_pBmpBackgroundBits = NULL;
+	CDUIRect									m_rcBmpBackground;
 
 	//tip
 	HWND										m_hWndTooltip = NULL;
@@ -80,7 +81,7 @@ protected:
 	CMMString									m_strToolTip;
 
 	//info
-	UINT										m_uTimerID = 0x1000;
+	UINT										m_uTimerID = 1989;
 	POINT										m_ptMousePosPre;
 	POINT										m_ptMousePosLast;
 	POINT										m_ptMousePosDown;
@@ -112,9 +113,10 @@ protected:
 	tagDuiDropData								m_DropData;
 
 	VecIDuiNotify								m_vecINotify;
-	VecDuiNotify								m_vecAsynNotify;
 	VecDuiTimerInfo								m_vecTimers;
 	DuiTimerStore								m_TimerStore;
+	DequeDuiNotify								m_queAsynNotify;
+	DequeDuiNotify								m_queSyncNotify;
 	DequeDuiControlBase							m_queDelayDelete;
 	VecDuiControlBase							m_vecFoundControls;
 	MapDuiControlBase							m_mapControl;

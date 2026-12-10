@@ -186,6 +186,7 @@ DuiBegin_Message_Map(CDUICalendarCtrl, CDUINotifyPump)
 	Dui_On_Notify(DuiNotify_MouseWheel, OnDuiMouseWheel)
 	Dui_On_Notify(DuiNotify_ItemSelected, OnDuiItemSelected)
 	Dui_On_Notify(DuiNotify_ItemClick, OnDuiItemClick)
+	Dui_On_Notify(DuiNotify_TabSelectChanged, OnDuiTabSelectChanged)
 	Dui_On_Notify_Ctrl(DuiNotify_Click, Dui_CtrlIDInner_CalendarBtnLeft, OnDuiBtnLeft)
 	Dui_On_Notify_Ctrl(DuiNotify_Click, Dui_CtrlIDInner_CalendarBtnRight, OnDuiBtnRight)
 	Dui_On_Notify_Ctrl(DuiNotify_Click, Dui_CtrlIDInner_CalendarBtnYear, OnDuiBtnYear)
@@ -314,6 +315,17 @@ bool CDUICalendarCtrl::SetWndOwner(CDUIWnd *pWndOwner)
 	}
 
 	return true;
+}
+
+bool CDUICalendarCtrl::DoPaint(HDC hDC, bool bGenerateBmp)
+{
+	//calendar info
+	if (0 == m_pBtnYearCtrl->GetTag())
+	{
+		InitCalendarInfo();
+	}
+
+	return __super::DoPaint(hDC, bGenerateBmp);
 }
 
 bool CDUICalendarCtrl::IsHeaderVisible()
@@ -748,14 +760,88 @@ void CDUICalendarCtrl::SetColorResSwitchTodayBk(const vector<CMMString> &vecResS
 	return;
 }
 
-tagDuiCalendarCmd CDUICalendarCtrl::GetCalendarSelect()
+tagDuiCalendarCmd CDUICalendarCtrl::GetCalendarCur()
 {
-	return m_CalendarCmd;
+	return m_CalendarCur;
 }
 
-void CDUICalendarCtrl::SetCalendarSelect(tagDuiCalendarCmd tTime)
+void CDUICalendarCtrl::SetCalendarCur(tagDuiCalendarCmd CalendarCmd)
 {
-	m_CalendarCmd = tTime;
+	//switch
+	CDUIListViewCtrl *pListCurCtrl = m_pListDayCtrl1->IsVisible() ? m_pListDayCtrl1 : m_pListDayCtrl2;
+	if (NULL == pListCurCtrl) return;
+
+	int nYear = ParseYear(pListCurCtrl->GetTag()), nMonth = ParseMonth(pListCurCtrl->GetTag());
+	if (CalendarCmd.tDate.wYear != nYear 
+		|| CalendarCmd.tDate.wMonth != nMonth
+		|| m_CalendarCur.tDate.wYear != CalendarCmd.tDate.wYear
+		|| m_CalendarCur.tDate.wMonth != CalendarCmd.tDate.wMonth
+		|| m_CalendarCur.tDate.wDay != CalendarCmd.tDate.wDay)
+	{
+		m_CalendarCur = CalendarCmd;
+		SwitchYearMonth(CalendarCmd.tDate.wYear, CalendarCmd.tDate.wMonth);
+
+		return;
+	}
+
+	//select
+	m_CalendarCur = CalendarCmd;
+	pListCurCtrl->UnSelectAllItems();
+	PerformSelectDay(pListCurCtrl, m_CalendarCur.tDate.wYear, m_CalendarCur.tDate.wMonth, m_CalendarCur.tDate.wDay);
+
+	return;
+}
+
+void CDUICalendarCtrl::SwitchYearMonth(bool bPre)
+{
+	if (NULL == m_pTabSwitchCtrl || NULL == m_pListDayCtrl1 || NULL == m_pListDayCtrl2) return;
+
+	CDUIListViewCtrl *pListCurCtrl = m_pListDayCtrl1->IsVisible() ? m_pListDayCtrl1 : m_pListDayCtrl2;
+	CDUIListViewCtrl *pListJumpCtrl = pListCurCtrl == m_pListDayCtrl1 ? m_pListDayCtrl2 : m_pListDayCtrl1;
+	CDUIVerticalLayoutCtrl *pVertJumpCtrl = pListCurCtrl == m_pListDayCtrl1 ? m_pVertPageCtrl2 : m_pVertPageCtrl1;
+	int nYear = ParseYear(pListCurCtrl->GetTag()), nMonth = ParseMonth(pListCurCtrl->GetTag());
+
+	if (bPre)
+	{
+		int nYearPre = 0, nMonthPre = 0;
+		if (GetPreYearMonth(nYear, nMonth, nYearPre, nMonthPre))
+		{
+			ConstructHeader(nYearPre, nMonthPre);
+			ConstructCalendar(pListJumpCtrl, nYearPre, nMonthPre);
+
+			m_pTabSwitchCtrl->SetChildIndex(pVertJumpCtrl, 0);
+			m_pTabSwitchCtrl->Select(0);
+		}
+
+		return;
+	}
+
+	int nYearNext = 0, nMonthNext = 0;
+	if (GetNextYearMonth(nYear, nMonth, nYearNext, nMonthNext))
+	{
+		ConstructHeader(nYearNext, nMonthNext);
+		ConstructCalendar(pListJumpCtrl, nYearNext, nMonthNext);
+
+		m_pTabSwitchCtrl->SetChildIndex(pVertJumpCtrl, 1);
+		m_pTabSwitchCtrl->Select(1);
+	}
+
+	return;
+}
+
+void CDUICalendarCtrl::SwitchYearMonth(int nYear, int nMonth)
+{
+	if (NULL == m_pTabSwitchCtrl || NULL == m_pListDayCtrl1 || NULL == m_pListDayCtrl2) return;
+
+	CDUIListViewCtrl *pListCurCtrl = m_pListDayCtrl1->IsVisible() ? m_pListDayCtrl1 : m_pListDayCtrl2;
+	CDUIListViewCtrl *pListJumpCtrl = pListCurCtrl == m_pListDayCtrl1 ? m_pListDayCtrl2 : m_pListDayCtrl1;
+	CDUIVerticalLayoutCtrl *pVertJumpCtrl = pListCurCtrl == m_pListDayCtrl1 ? m_pVertPageCtrl2 : m_pVertPageCtrl1;
+
+	ConstructHeader(nYear, nMonth);
+	ConstructCalendar(pListJumpCtrl, nYear, nMonth);
+
+	m_pTabSwitchCtrl->SetChildIndex(pVertJumpCtrl, 0);
+	m_pTabSwitchCtrl->Select(0);
 
 	return;
 }
@@ -798,6 +884,13 @@ CMMString CDUICalendarCtrl::GetSundayText()
 CMMString CDUICalendarCtrl::GetWeekText(int nWeekDay)
 {
 	return nWeekDay < MMCountArray(m_AttributeTextWeekDay) ? m_AttributeTextWeekDay[nWeekDay].GetValue() : _T("");
+}
+
+void CDUICalendarCtrl::AttatchConstructDayCallback(OnConstructDay pOnConstructDay)
+{
+	m_pConstructDayCallBack = (pOnConstructDay);
+
+	return;
 }
 
 bool CDUICalendarCtrl::InsertChild(CDUIControlBase *pChild, int nPos)
@@ -867,9 +960,6 @@ void CDUICalendarCtrl::InitComplete()
 	//ctrl info
 	InitCtrlInfo();
 
-	//calendar info
-	InitCalendarInfo();
-
 	return;
 }
 
@@ -909,10 +999,10 @@ void CDUICalendarCtrl::OnDuiItemSelected(const DuiNotify &Notify)
 
 	if (NULL == pDay) return;
 
-	m_CalendarCmd.bSelected = true;
-	m_CalendarCmd.tTimeSelected.wYear = ParseYear(pDay->GetTag());
-	m_CalendarCmd.tTimeSelected.wMonth = ParseMonth(pDay->GetTag());
-	m_CalendarCmd.tTimeSelected.wDay = ParseDay(pDay->GetTag());
+	m_CalendarCur.tDate.wYear = ParseYear(pDay->GetTag());
+	m_CalendarCur.tDate.wMonth = ParseMonth(pDay->GetTag());
+	m_CalendarCur.tDate.wDay = ParseDay(pDay->GetTag());
+	m_pWndOwner->SendNotify(this, DuiNotify_DateSelectChanged);
 
 	return;
 }
@@ -927,16 +1017,26 @@ void CDUICalendarCtrl::OnDuiItemClick(const DuiNotify &Notify)
 
 	if (NULL == pDay) return;
 
-	m_CalendarCmd.bSelected = true;
-	m_CalendarCmd.tTimeSelected.wYear = ParseYear(pDay->GetTag());
-	m_CalendarCmd.tTimeSelected.wMonth = ParseMonth(pDay->GetTag());
-	m_CalendarCmd.tTimeSelected.wDay = ParseDay(pDay->GetTag());
-	g_DuiCalendarCmd = m_CalendarCmd;
+	m_CalendarCur.tDate.wYear = ParseYear(pDay->GetTag());
+	m_CalendarCur.tDate.wMonth = ParseMonth(pDay->GetTag());
+	m_CalendarCur.tDate.wDay = ParseDay(pDay->GetTag());
+	g_DuiCalendarCmd = m_CalendarCur;
 
 	if (g_pDuiCalendarWnd)
 	{
 		g_pDuiCalendarWnd->Close();
 	}
+
+	m_pWndOwner->SendNotify(this, DuiNotify_DateSelectChanged);
+
+	return;
+}
+
+void CDUICalendarCtrl::OnDuiTabSelectChanged(const DuiNotify &Notify)
+{
+	if (NULL == Notify.pNotifyCtrl || m_pTabSwitchCtrl != Notify.pNotifyCtrl) return;
+
+	m_pWndOwner->SendNotify(this, DuiNotify_CalendarSwitchChanged);
 
 	return;
 }
@@ -1137,8 +1237,11 @@ void CDUICalendarCtrl::InitCtrlInfo()
 		m_pListDayCtrl1->SwitchListViewType(ListView_TileH);
 		m_pListDayCtrl1->SetItemStatusColorResSwitchHot(m_AttributeColorHotDayBk.GetColorResSwitch());
 		m_pListDayCtrl1->SetItemStatusColorResSwitchSelNormal(m_AttributeColorSelDayBk.GetColorResSwitch());
+		m_pListDayCtrl1->SetItemStatusColorResSwitchSelHot(m_AttributeColorSelDayBk.GetColorResSwitch());
 		m_pListDayCtrl1->SetItemStatusImageSectionHot(m_AttributeImageHotDayBk.GetImageSection());
 		m_pListDayCtrl1->SetItemStatusImageSectionSelNormal(m_AttributeImageSelDayBk.GetImageSection());
+		m_pListDayCtrl1->SetItemStatusImageSectionSelHot(m_AttributeImageSelDayBk.GetImageSection());
+		m_pListDayCtrl1->SetItemTextStyleNormal(m_AttributeTextStyleCurMonthDay.GetTextStyle());
 		m_pListDayCtrl1->SetItemTextStyleHot(m_AttributeTextStyleHotMonthDay.GetTextStyle());
 		m_pListDayCtrl1->SetItemTextStyleSelHot(m_AttributeTextStyleHotMonthDay.GetTextStyle());
 		m_pListDayCtrl1->SetAutoCalcItemWidth(true);
@@ -1158,8 +1261,11 @@ void CDUICalendarCtrl::InitCtrlInfo()
 		m_pListDayCtrl2->SwitchListViewType(ListView_TileH);
 		m_pListDayCtrl2->SetItemStatusColorResSwitchHot(m_AttributeColorHotDayBk.GetColorResSwitch());
 		m_pListDayCtrl2->SetItemStatusColorResSwitchSelNormal(m_AttributeColorSelDayBk.GetColorResSwitch());
+		m_pListDayCtrl2->SetItemStatusColorResSwitchSelHot(m_AttributeColorSelDayBk.GetColorResSwitch());
 		m_pListDayCtrl2->SetItemStatusImageSectionHot(m_AttributeImageHotDayBk.GetImageSection());
 		m_pListDayCtrl2->SetItemStatusImageSectionSelNormal(m_AttributeImageSelDayBk.GetImageSection());
+		m_pListDayCtrl2->SetItemStatusImageSectionSelHot(m_AttributeImageSelDayBk.GetImageSection());
+		m_pListDayCtrl2->SetItemTextStyleNormal(m_AttributeTextStyleCurMonthDay.GetTextStyle());
 		m_pListDayCtrl2->SetItemTextStyleHot(m_AttributeTextStyleHotMonthDay.GetTextStyle());
 		m_pListDayCtrl2->SetItemTextStyleSelHot(m_AttributeTextStyleHotMonthDay.GetTextStyle());
 		m_pListDayCtrl2->SetAutoCalcItemWidth(true);
@@ -1186,12 +1292,11 @@ void CDUICalendarCtrl::InitCalendarInfo()
 	if (NULL == m_pTabSwitchCtrl || NULL == m_pListDayCtrl1 || NULL == m_pListDayCtrl2) return;
 
 	//time
-	SYSTEMTIME LocalTime = {};
-	GetLocalTime(&LocalTime);
+	GetLocalTime(&m_CalendarCur.tDate);
 
 	//cur month
-	ConstructHeader(LocalTime.wYear, LocalTime.wMonth);
-	ConstructCalendar(m_pListDayCtrl1, LocalTime.wYear, LocalTime.wMonth);
+	ConstructHeader(m_CalendarCur.tDate.wYear, m_CalendarCur.tDate.wMonth);
+	ConstructCalendar(m_pListDayCtrl1, m_CalendarCur.tDate.wYear, m_CalendarCur.tDate.wMonth);
 
 	m_pTabSwitchCtrl->Select(m_pVertPageCtrl1);
 
@@ -1241,15 +1346,25 @@ void CDUICalendarCtrl::ConstructDay(CDUIListItemCtrl *pDay, int nYear, int nMont
 	bool bCurMonth = (LocalTime.wYear == nYear && LocalTime.wMonth == nMonth);
 	bool bCurDay = bCurMonth && (LocalTime.wDay == nDay);
 
-	CDUIAttributeTextStyle *pAttributeTextStyle = &m_AttributeTextStyleOtherMonthDay;
-	bCurMonth ? pAttributeTextStyle = &m_AttributeTextStyleCurMonthDay : pAttributeTextStyle;
-	bCurDay ? pAttributeTextStyle = &m_AttributeTextStyleToday : pAttributeTextStyle;
-
-	if (bCurDay) pDay->SetBkColor(m_AttributeColorTodayBk.GetColorResSwitch());
-	pDay->SetTextStyle(pAttributeTextStyle->GetTextStyle());
+	if (false == bCurMonth)
+	{
+		pDay->SetTextStyle(m_AttributeTextStyleOtherMonthDay.GetTextStyle());
+	}
+	if (bCurDay)
+	{
+		pDay->SetTextStyle(m_AttributeTextStyleToday.GetTextStyle());
+		pDay->SetBkColor(m_AttributeColorTodayBk.GetColorResSwitch());
+		pDay->SetBkImageSection(m_AttributeImageTodayBk.GetImageSection());
+	}
 	pDay->SetText(CMMStrHelp::Format(_T("%d"), nDay));
 	pDay->SetTag(ConstructDate(nYear, nMonth, nDay));
 	pDay->EnableScrollBar(false, false);
+
+	//callback
+	if (m_pConstructDayCallBack)
+	{
+		m_pConstructDayCallBack(pDay, nYear, nMonth, nDay);
+	}
 
 	return;
 }
@@ -1308,25 +1423,8 @@ void CDUICalendarCtrl::ConstructCalendar(CDUIListViewCtrl *pListDays, int nYear,
 	}
 
 	//select
-	for (int n = 0; n < pListDays->GetChildCount(); n++)
-	{
-		CDUIListItemCtrl *pDay = pListDays->GetChildAt(n);
-		if (NULL == pDay) continue;
-
-		int nYear = ParseYear(pDay->GetTag());
-		int nMonth = ParseMonth(pDay->GetTag());
-		int nDay = ParseDay(pDay->GetTag());
-
-		if (m_CalendarCmd.bSelected
-			&& m_CalendarCmd.tTimeSelected.wYear == nYear
-			&& m_CalendarCmd.tTimeSelected.wMonth == nMonth
-			&& m_CalendarCmd.tTimeSelected.wDay == nDay)
-		{
-			pListDays->SelectItem(n);
-
-			break;
-		}
-	}
+	pListDays->UnSelectAllItems();
+	PerformSelectDay(pListDays, m_CalendarCur.tDate.wYear, m_CalendarCur.tDate.wMonth, m_CalendarCur.tDate.wDay);
 
 	return;
 }
@@ -1427,56 +1525,23 @@ bool CDUICalendarCtrl::GetNextYearMonth(IN int nYear, IN int nMonth, OUT int &nY
 	return true;
 }
 
-void CDUICalendarCtrl::SwitchYearMonth(bool bPre)
+void CDUICalendarCtrl::PerformSelectDay(CDUIListViewCtrl *pListDays, int nYear, int nMonth, int nDay)
 {
-	if (NULL == m_pTabSwitchCtrl || NULL == m_pListDayCtrl1 || NULL == m_pListDayCtrl2) return;
+	if (NULL == pListDays) return;
 
-	CDUIListViewCtrl *pListCurCtrl = m_pListDayCtrl1->IsVisible() ? m_pListDayCtrl1 : m_pListDayCtrl2;
-	CDUIListViewCtrl *pListJumpCtrl = pListCurCtrl == m_pListDayCtrl1 ? m_pListDayCtrl2 : m_pListDayCtrl1;
-	CDUIVerticalLayoutCtrl *pVertJumpCtrl = pListCurCtrl == m_pListDayCtrl1 ? m_pVertPageCtrl2 : m_pVertPageCtrl1;
-	int nYear = ParseYear(pListCurCtrl->GetTag()), nMonth = ParseMonth(pListCurCtrl->GetTag());
-
-	if (bPre)
+	DWORD dwDate = ConstructDate(nYear, nMonth, nDay);
+	for (int n = 0; n < pListDays->GetChildCount(); n++)
 	{
-		int nYearPre = 0, nMonthPre = 0;
-		if (GetPreYearMonth(nYear, nMonth, nYearPre, nMonthPre))
+		CDUIListItemCtrl *pDay = pListDays->GetChildAt(n);
+		if (NULL == pDay) continue;
+
+		if (dwDate == pDay->GetTag())
 		{
-			ConstructHeader(nYearPre, nMonthPre);
-			ConstructCalendar(pListJumpCtrl, nYearPre, nMonthPre);
+			pListDays->SelectItem(n);
 
-			m_pTabSwitchCtrl->SetChildIndex(pVertJumpCtrl, 0);
-			m_pTabSwitchCtrl->Select(0);
+			break;
 		}
-
-		return;
 	}
-
-	int nYearNext = 0, nMonthNext = 0;
-	if (GetNextYearMonth(nYear, nMonth, nYearNext, nMonthNext))
-	{
-		ConstructHeader(nYearNext, nMonthNext);
-		ConstructCalendar(pListJumpCtrl, nYearNext, nMonthNext);
-
-		m_pTabSwitchCtrl->SetChildIndex(pVertJumpCtrl, 1);
-		m_pTabSwitchCtrl->Select(1);
-	}
-
-	return;
-}
-
-void CDUICalendarCtrl::SwitchYearMonth(int nYear, int nMonth)
-{
-	if (NULL == m_pTabSwitchCtrl || NULL == m_pListDayCtrl1 || NULL == m_pListDayCtrl2) return;
-
-	CDUIListViewCtrl *pListCurCtrl = m_pListDayCtrl1->IsVisible() ? m_pListDayCtrl1 : m_pListDayCtrl2;
-	CDUIListViewCtrl *pListJumpCtrl = pListCurCtrl == m_pListDayCtrl1 ? m_pListDayCtrl2 : m_pListDayCtrl1;
-	CDUIVerticalLayoutCtrl *pVertJumpCtrl = pListCurCtrl == m_pListDayCtrl1 ? m_pVertPageCtrl2 : m_pVertPageCtrl1;
-
-	ConstructHeader(nYear, nMonth);
-	ConstructCalendar(pListJumpCtrl, nYear, nMonth);
-
-	m_pTabSwitchCtrl->SetChildIndex(pVertJumpCtrl, 0);
-	m_pTabSwitchCtrl->Select(0);
 
 	return;
 }

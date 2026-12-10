@@ -510,19 +510,15 @@ void CDUIWndWin32::CenterWindow()
 	::GetWindowRect(m_hWnd, &rcDlg);
 	RECT rcArea = {};
 	RECT rcCenter = {};
-	HWND hWnd = *this;
-	HWND hWndParent = ::GetParent(m_hWnd);
 	HWND hWndCenter = ::GetWindowOwner(m_hWnd);
-	if (hWndCenter != NULL)
-		hWnd = hWndCenter;
 
 	// 处理多显示器模式下屏幕居中
 	MONITORINFO oMonitor = {};
 	oMonitor.cbSize = sizeof(oMonitor);
-	::GetMonitorInfo(::MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST), &oMonitor);
+	::GetMonitorInfo(::MonitorFromWindow(hWndCenter, MONITOR_DEFAULTTOPRIMARY), &oMonitor);
 	rcArea = oMonitor.rcWork;
 
-	if (hWndCenter == NULL)
+	if (hWndCenter == NULL || ::IsIconic(hWndCenter))
 		rcCenter = rcArea;
 	else
 		::GetWindowRect(hWndCenter, &rcCenter);
@@ -1135,7 +1131,7 @@ LRESULT CDUIWndWin32::OnPaint(CDUIRect rcPaint)
 	dwStyle = ::GetWindowLong(m_hWnd, GWL_EXSTYLE);
 
 	//Should we paint?
-	CDUIRect rcClient = GetClientRect();
+	CDUIRect rcClient = m_pBmpBackgroundBits ? m_rcBmpBackground : GetClientRect();
 	if (false == ::IntersectRect(&rcPaint, &rcPaint, &rcClient)) return lRes;
 	if (NULL == m_pRootCtrl || rcPaint.Empty()) return lRes;
 
@@ -1252,9 +1248,9 @@ void CDUIWndWin32::EnsurePaintScene()
 {
 	if (m_hMemDcBackground || NULL == m_hDCPaint) return;
 
-	CDUIRect rcClient = GetClientRect();
+	m_rcBmpBackground = GetClientRect();
 	m_hMemDcBackground = ::CreateCompatibleDC(m_hDCPaint);
-	m_hBmpBackground = CDUIRenderEngine::CreateARGB32Bitmap(m_hDCPaint, rcClient.GetWidth(), rcClient.GetHeight(), &m_pBmpBackgroundBits);
+	m_hBmpBackground = CDUIRenderEngine::CreateARGB32Bitmap(m_hDCPaint, m_rcBmpBackground.GetWidth(), m_rcBmpBackground.GetHeight(), &m_pBmpBackgroundBits);
 
 	if (m_hMemDcBackground && m_hBmpBackground && m_pBmpBackgroundBits)
 	{
@@ -1398,7 +1394,7 @@ void CDUIWndWin32::ForegroundWindow(HWND hWnd)
 	HWND hWndForground = GetForegroundWindow();
 	DWORD dwThreadIDForground = ::GetWindowThreadProcessId(hWndForground, NULL);
 	DWORD dwThreadIDCur = ::GetCurrentThreadId();
-	if (dwThreadIDForground == dwThreadIDCur || hWndForground == hWnd) return;
+	if (hWndForground == hWnd) return;
 
 	::AttachThreadInput(dwThreadIDCur, dwThreadIDForground, TRUE);
 	::SetActiveWindow(hWnd);

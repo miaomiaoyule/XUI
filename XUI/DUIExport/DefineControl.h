@@ -239,6 +239,12 @@ enum enDuiKLineChartType
 	KLineChart_Month,
 };
 
+enum enDuiDockBarEffectType
+{
+	DockBarEffect_None,
+	DockBarEffect_MouseMove,
+};
+
 //////////////////////////////////////////////////////////////////////////
 
 #endif

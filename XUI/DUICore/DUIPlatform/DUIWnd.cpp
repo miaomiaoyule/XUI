@@ -62,6 +62,31 @@ CMMString CDUIWnd::GetDescribe() const
 	return Dui_Window;
 }
 
+UINT CDUIWnd::GenerateWinTimerID()
+{
+	for (;;)
+	{
+		m_uTimerID = (m_uTimerID + 1) % 0xFFFFFFFF;
+		if (0 == m_uTimerID) m_uTimerID = 1989;
+
+		bool bUsed = false;
+		for (int n = 0; n < (int)m_vecTimers.size(); n++)
+		{
+			const DuiTimerInfo &TimerInfo = m_vecTimers[n];
+			if (false == TimerInfo.bKilled && TimerInfo.uWinTimer == m_uTimerID)
+			{
+				bUsed = true;
+
+				break;
+			}
+		}
+		if (false == bUsed)
+		{
+			return m_uTimerID;
+		}
+	}
+}
+
 bool CDUIWnd::SetTimer(CDUIPropertyObject *pPropObj, UINT uTimerID, UINT uElapse)
 {
 	ASSERT(pPropObj != NULL);
@@ -86,8 +111,12 @@ bool CDUIWnd::SetTimer(CDUIPropertyObject *pPropObj, UINT uTimerID, UINT uElapse
 					return true;
 				}
 #else
-				if (::SetTimer(m_hWnd, TimerInfo.uWinTimer, uElapse, NULL))
+				//the killed timer has released its old win32 id and that id may
+				//already be reused by another live timer, allocate a fresh one
+				UINT uWinTimer = GenerateWinTimerID();
+				if (::SetTimer(m_hWnd, uWinTimer, uElapse, NULL))
 				{
+					TimerInfo.uWinTimer = uWinTimer;
 					TimerInfo.bKilled = false;
 					return true;
 				}
@@ -113,10 +142,10 @@ bool CDUIWnd::SetTimer(CDUIPropertyObject *pPropObj, UINT uTimerID, UINT uElapse
 
 	TimerInfo.uWinTimer = (UINT)uSdlTimer;
 #else
-	m_uTimerID = (++m_uTimerID) % 0xF0; //0xf1-0xfe特殊用途
-	if (false == ::SetTimer(m_hWnd, m_uTimerID, uElapse, NULL)) return false;
+	UINT uWinTimer = GenerateWinTimerID();
+	if (false == ::SetTimer(m_hWnd, uWinTimer, uElapse, NULL)) return false;
 
-	TimerInfo.uWinTimer = m_uTimerID;
+	TimerInfo.uWinTimer = uWinTimer;
 #endif
 
 	m_vecTimers.push_back(TimerInfo);
@@ -338,7 +367,7 @@ LRESULT CDUIWnd::OnCreate(WPARAM wParam, LPARAM lParam)
 	m_hDCPaint = ::GetDC(m_hWnd);
 	CMMDragDrop::UnRegister();
 #endif
-	m_uTimerID = 0x1000;
+	m_uTimerID = 1989;
 	m_bMouseTracking = false;
 	m_bRefreshToolTipNeeded = false;
 	m_bRefreshViewNeeded = false;
@@ -470,10 +499,9 @@ LRESULT CDUIWnd::OnMouseMove(WPARAM wParam, LPARAM lParam)
 			::SendMessage(m_hWndTooltip, TTM_TRACKACTIVATE, false, (LPARAM)&m_ToolTip);
 #endif
 		}
-		auto vecMouseEnterCtrl = m_vecMouseEnterCtrl;
-		for (int n = vecMouseEnterCtrl.size() - 1; n >= 0; n--)
+		for (int n = (int)m_vecMouseEnterCtrl.size() - 1; n >= 0; n--)
 		{
-			CDUIControlBase *pControl = vecMouseEnterCtrl[n];
+			CDUIControlBase *pControl = m_vecMouseEnterCtrl[n];
 			if (NULL == pControl) continue;
 
 			CDUIRect rcCtrl = pControl->GetAbsoluteRect();
@@ -485,7 +513,7 @@ LRESULT CDUIWnd::OnMouseMove(WPARAM wParam, LPARAM lParam)
 				msgLeave.pMsgCtrl = pControl;
 				pControl->OnDuiMouseLeave(pt, msgLeave);
 
-				m_vecMouseEnterCtrl.erase(std::remove(m_vecMouseEnterCtrl.begin(), m_vecMouseEnterCtrl.end(), pControl), m_vecMouseEnterCtrl.end());
+				m_vecMouseEnterCtrl.erase(m_vecMouseEnterCtrl.begin() + n);
 			}
 		}
 
@@ -592,8 +620,28 @@ CDUIWnd * CDUIWnd::GetWndOwner()
 
 void CDUIWnd::DispatchModelMouseEvent(CDUIControlBase *pCtrl, MouseEventPtr pFunc, const CDUIPoint &pt, const DuiMessage &Msg, bool bClick)
 {
-	if (pCtrl
-		&& (false == bClick || pCtrl->IsClickTransmit())
+	if (NULL == pCtrl)
+	{
+		return;
+	}
+	if (pFunc == &CDUIControlBase::OnDuiMouseEnter)
+	{
+		CDUIControlBase *pParentCtrl = pCtrl->GetParent();
+		while (pParentCtrl)
+		{
+			if (false == pParentCtrl->IsMouseThrough()
+				&& std::find(m_vecMouseEnterCtrl.begin(), m_vecMouseEnterCtrl.end(), pParentCtrl) == m_vecMouseEnterCtrl.end())
+			{
+				m_vecMouseEnterCtrl.push_back(pParentCtrl);
+				(pParentCtrl->*pFunc)(pt, Msg);
+			}
+
+			pParentCtrl = pParentCtrl->GetParent();
+		}
+
+		return;
+	}
+	if ((false == bClick || pCtrl->IsClickTransmit())
 		&& pCtrl->GetOwnerModelCtrl()
 		&& pCtrl->GetOwnerModelCtrl()->IsEnabled()
 		&& false == pCtrl->GetOwnerModelCtrl()->IsMouseThrough()
@@ -605,18 +653,7 @@ void CDUIWnd::DispatchModelMouseEvent(CDUIControlBase *pCtrl, MouseEventPtr pFun
 		)
 	{
 		CDUIControlBase *pOwnerModelCtrl = pCtrl->GetOwnerModelCtrl();
-		if (pFunc == &CDUIControlBase::OnDuiMouseEnter)
-		{
-			if (std::find(m_vecMouseEnterCtrl.begin(), m_vecMouseEnterCtrl.end(), pOwnerModelCtrl) == m_vecMouseEnterCtrl.end())
-			{
-				m_vecMouseEnterCtrl.push_back(pOwnerModelCtrl);
-				(pOwnerModelCtrl->*pFunc)(pt, Msg);
-			}
-		}
-		else
-		{
-			(pOwnerModelCtrl->*pFunc)(pt, Msg);
-		}
+		(pOwnerModelCtrl->*pFunc)(pt, Msg);
 	}
 
 	return;
