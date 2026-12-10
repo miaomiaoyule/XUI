@@ -1026,64 +1026,67 @@ uint64_t CMMFile::GetFolderSize(IN LPCTSTR lpszDirFull)
 
 bool CMMFile::WriteFileData(IN LPCTSTR lpszFileFull, IN CMMString &strData, bool bClearOld)
 {
+	//detect the encoding of the existing file: a new or empty file has no
+	//encoding of its own, fall back to ansi(keeps the old default branch)
+	enMMFileEncode FileEncode = FileEncode_Ansi;
 	FILE *pFile = fopen(CT2CA(lpszFileFull), "rb");
+	if (pFile)
+	{
+		enMMFileEncode eFileEncode = GetFileEncode(pFile);
+		fclose(pFile);
+		pFile = NULL;
+
+		if (FileEncode_Null != eFileEncode) FileEncode = eFileEncode;
+	}
+
+	//binary mode: text mode translates every 0x0a byte into 0x0d0a on
+	//windows, which corrupts a utf-16 byte stream(any wchar_t carrying a
+	//0x0a byte is broken). the read path and the byte-buffer overload of
+	//this function are binary too, so this one must be as well
+	pFile = fopen(CT2CA(lpszFileFull), bClearOld ? "wb" : "ab");
 	if (NULL == pFile) return false;
 
-	enMMFileEncode FileEncoe = GetFileEncode(pFile);
-	fclose(pFile);
-	pFile = NULL;
-
-	pFile = bClearOld ? fopen(CT2CA(lpszFileFull), "w+") : fopen(CT2CA(lpszFileFull), "at");
-	if (NULL == pFile) return false;
-
-	fseek(pFile, 0, SEEK_END);
-
-	switch (FileEncoe)
+	//build the whole stream as bytes so the bom and the utf-16 byte order
+	//are explicit. the bom is written only when the file is recreated; on
+	//append the file already carries it, a second bom would break it
+	std::string strOut;
+	switch (FileEncode)
 	{
 		case FileEncode_UTF8_Bom:
 		{
 			CMMStringA strDataA = CT2CA(strData, CP_UTF8);
-
-			if (bClearOld)
-			{
-				CMMStringA strSign;
-				strSign.reserve(3);
-				strSign.SetAt(0, 0xEF);
-				strSign.SetAt(1, 0xBB);
-				strSign.SetAt(2, 0xBF);
-				strDataA.Insert(0, strSign);
-			}
-
-			fwrite(strDataA, strDataA.GetLength(), 1, pFile);
-			
-			break;
-		}
-		case FileEncode_Unicode:
-		{
-			CMMString strFileData = strData;
-
-			if (bClearOld)
-			{
-				CMMString strSign;
-				strSign.resize(2);
-				strSign[0] = 0xFF;
-				strSign[1] = 0xFE;
-				strFileData.insert(0, strSign);
-			}
-
-			fwrite(strFileData, strFileData.length() * sizeof(TCHAR), 1, pFile);
+			if (bClearOld) strOut.append("\xEF\xBB\xBF", 3);
+			strOut.append(strDataA.c_str(), strDataA.length());
 
 			break;
 		}
-		case FileEncode_Unicode_big_endian:
+		case FileEncode_Unicode:  //utf-16 le, bom = FF FE
 		{
+			if (bClearOld) strOut.append("\xFF\xFE", 2);
+			//native wchar_t memory is little endian on windows, which is
+			//exactly utf-16 le: write the bytes, never through text mode
+			strOut.append((const char *)strData.c_str(), strData.length() * sizeof(wchar_t));
+
+			break;
+		}
+		case FileEncode_Unicode_big_endian:  //utf-16 be, bom = FE FF
+		{
+			if (bClearOld) strOut.append("\xFE\xFF", 2);
+			//swap every utf-16 code unit to big endian, this branch used to
+			//be empty and silently dropped all the data
+			const BYTE *pSrc = (const BYTE *)strData.c_str();
+			for (size_t n = 0; n < strData.length(); n++)
+			{
+				strOut.push_back((char)pSrc[n * 2 + 1]);
+				strOut.push_back((char)pSrc[n * 2 + 0]);
+			}
+
 			break;
 		}
 		case FileEncode_UTF8:
 		{
 			CMMStringA strDataA = CT2CA(strData, CP_UTF8);
-
-			fwrite(strDataA, strDataA.GetLength(), 1, pFile);
+			strOut.append(strDataA.c_str(), strDataA.length());
 
 			break;
 		}
@@ -1091,17 +1094,22 @@ bool CMMFile::WriteFileData(IN LPCTSTR lpszFileFull, IN CMMString &strData, bool
 		default:
 		{
 			CMMStringA strDataA = CT2CA(strData);
-
-			fwrite(strDataA, strDataA.GetLength(), 1, pFile);
+			strOut.append(strDataA.c_str(), strDataA.length());
 
 			break;
 		}
 	}
 
+	bool bOk = true;
+	if (false == strOut.empty())
+	{
+		bOk = (fwrite(strOut.data(), 1, strOut.length(), pFile) == strOut.length());
+	}
+
 	fclose(pFile);
 	pFile = NULL;
 
-	return true;
+	return bOk;
 }
 
 bool CMMFile::WriteFileData(IN LPCTSTR lpszFileFull, IN std::vector<BYTE> &vecData, bool bClearOld)
