@@ -81,6 +81,7 @@ protected:
 	CMMString									m_strToolTip;
 
 	//info
+	UINT										m_uTimerID = 1989;
 	POINT										m_ptMousePosPre;
 	POINT										m_ptMousePosLast;
 	POINT										m_ptMousePosDown;

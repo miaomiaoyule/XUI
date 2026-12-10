@@ -62,6 +62,31 @@ CMMString CDUIWnd::GetDescribe() const
 	return Dui_Window;
 }
 
+UINT CDUIWnd::GenerateWinTimerID()
+{
+	for (;;)
+	{
+		m_uTimerID = (m_uTimerID + 1) % 0xFFFFFFFF;
+		if (0 == m_uTimerID) m_uTimerID = 1989;
+
+		bool bUsed = false;
+		for (int n = 0; n < (int)m_vecTimers.size(); n++)
+		{
+			const DuiTimerInfo &TimerInfo = m_vecTimers[n];
+			if (false == TimerInfo.bKilled && TimerInfo.uWinTimer == m_uTimerID)
+			{
+				bUsed = true;
+
+				break;
+			}
+		}
+		if (false == bUsed)
+		{
+			return m_uTimerID;
+		}
+	}
+}
+
 bool CDUIWnd::SetTimer(CDUIPropertyObject *pPropObj, UINT uTimerID, UINT uElapse)
 {
 	ASSERT(pPropObj != NULL);
@@ -87,12 +112,11 @@ bool CDUIWnd::SetTimer(CDUIPropertyObject *pPropObj, UINT uTimerID, UINT uElapse
 				}
 #else
 				//the killed timer has released its old win32 id and that id may
-				//already be reused by another live timer, ask windows for a fresh
-				//unique id instead of seting the stale one back
-				UINT_PTR uWinTimer = ::SetTimer(m_hWnd, 0, uElapse, NULL);
-				if (0 != uWinTimer)
+				//already be reused by another live timer, allocate a fresh one
+				UINT uWinTimer = GenerateWinTimerID();
+				if (::SetTimer(m_hWnd, uWinTimer, uElapse, NULL))
 				{
-					TimerInfo.uWinTimer = (UINT)uWinTimer;
+					TimerInfo.uWinTimer = uWinTimer;
 					TimerInfo.bKilled = false;
 					return true;
 				}
@@ -118,12 +142,10 @@ bool CDUIWnd::SetTimer(CDUIPropertyObject *pPropObj, UINT uTimerID, UINT uElapse
 
 	TimerInfo.uWinTimer = (UINT)uSdlTimer;
 #else
-	//let windows allocate a unique timer id for the window: no manual
-	//counter, no 0xF0 wrap around, no collision between live timers
-	UINT_PTR uWinTimer = ::SetTimer(m_hWnd, 0, uElapse, NULL);
-	if (0 == uWinTimer) return false;
+	UINT uWinTimer = GenerateWinTimerID();
+	if (false == ::SetTimer(m_hWnd, uWinTimer, uElapse, NULL)) return false;
 
-	TimerInfo.uWinTimer = (UINT)uWinTimer;
+	TimerInfo.uWinTimer = uWinTimer;
 #endif
 
 	m_vecTimers.push_back(TimerInfo);
@@ -345,6 +367,7 @@ LRESULT CDUIWnd::OnCreate(WPARAM wParam, LPARAM lParam)
 	m_hDCPaint = ::GetDC(m_hWnd);
 	CMMDragDrop::UnRegister();
 #endif
+	m_uTimerID = 1989;
 	m_bMouseTracking = false;
 	m_bRefreshToolTipNeeded = false;
 	m_bRefreshViewNeeded = false;
