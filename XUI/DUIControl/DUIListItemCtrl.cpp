@@ -763,6 +763,15 @@ bool CDUIListItemCtrl::OnDuiMouseEnter(const CDUIPoint &pt, const DuiMessage &Ms
 	return true;
 }
 
+bool CDUIListItemCtrl::OnDuiMouseHover(const CDUIPoint &pt, const DuiMessage &Msg)
+{
+	__super::OnDuiMouseHover(pt, Msg);
+
+	SendNotify(DuiNotify_ItemMouseHover, Msg.wParam, Msg.lParam);
+
+	return true;
+}
+
 bool CDUIListItemCtrl::OnDuiMouseMove(const CDUIPoint &pt, const DuiMessage &Msg)
 {
 	__super::OnDuiMouseMove(pt, Msg);
