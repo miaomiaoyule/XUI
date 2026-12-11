@@ -3074,7 +3074,7 @@ void CDUIListViewCtrl::CalcShowItemOnTileTypeH()
 		}
 
 		nCurScrollRangeX = max(nCurScrollRangeX, rcItem.right - rcItemRange.left + (IsLeftFromRange() ? 0 : GetChildPaddingH() / 2));
-		nCurScrollRangeY = max(nCurScrollRangeY, rcItem.bottom - rcItemRange.top + (IsTopFromRange() ? 0 : GetChildPaddingV() / 2));
+		nCurScrollRangeY = max(nCurScrollRangeY, rcItem.bottom + szScrollPos.cy - rcItemRange.top + (IsTopFromRange() ? 0 : GetChildPaddingV() / 2));
 	}
 
 	m_szTotalRange = { IsAutoCalcWidth() ? nCurScrollRangeX : rcItemRange.GetWidth(), nCurScrollRangeY };
@@ -3198,7 +3198,7 @@ void CDUIListViewCtrl::CalcShowItemOnTileTypeV()
 			}
 		}
 
-		nCurScrollRangeX = max(nCurScrollRangeX, rcItem.right - rcItemRange.left + (IsLeftFromRange() ? 0 : GetChildPaddingH() / 2));
+		nCurScrollRangeX = max(nCurScrollRangeX, rcItem.right + szScrollPos.cx - rcItemRange.left + (IsLeftFromRange() ? 0 : GetChildPaddingH() / 2));
 		nCurScrollRangeY = max(nCurScrollRangeY, rcItem.bottom - rcItemRange.top + (IsTopFromRange() ? 0 : GetChildPaddingV() / 2));
 	}
 
