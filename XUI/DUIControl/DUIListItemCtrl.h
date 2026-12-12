@@ -141,6 +141,7 @@ protected:
 	bool OnDuiRButtonDlk(const CDUIPoint &pt, const DuiMessage &Msg) override;
 
 	bool OnDuiMouseEnter(const CDUIPoint &pt, const DuiMessage &Msg) override;
+	bool OnDuiMouseHover(const CDUIPoint &pt, const DuiMessage &Msg) override;
 	bool OnDuiMouseMove(const CDUIPoint &pt, const DuiMessage &Msg) override;
 	void OnDuiMouseLeave(const CDUIPoint &pt, const DuiMessage &Msg) override;
 	bool OnDuiMouseWheel(const CDUIPoint &pt, const DuiMessage &Msg) override;
