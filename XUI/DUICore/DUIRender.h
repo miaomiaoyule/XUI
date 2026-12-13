@@ -91,7 +91,9 @@ public:
 		float fDotRadiusRatio = 0.0f, Gdiplus::ARGB dwDotColor = 0xFFF5F5F5, bool bIncludeSource = false);
 	static HBITMAP CopyBitmap(HDC hDC, const CDUIRect &rcItem, Gdiplus::ARGB dwFilterColor = 0);
 	static HBITMAP CopyBitmap(HBITMAP hBitmap, Gdiplus::ARGB dwFilterColor = 0, bool bDisablePallete = false, float fAlpha = 1.0);
-	static Gdiplus::Bitmap * GetAlphaBitmap(HBITMAP hBitmap, bool bPreMultiplyArgb = true);
+	//bNeedPreMultiplyArgb: 目标标成 PARGB 时是否把读回的非预乘像素真正预乘，
+	//默认 false 保持原有渲染；仅往亮色实底合成（如 dock 闪烁图标）时才传 true。
+	static Gdiplus::Bitmap * GetAlphaBitmap(HBITMAP hBitmap, bool bPreMultiplyArgb = true, bool bNeedPreMultiplyArgb = false);
 	static HBITMAP GetHBITMAP(Gdiplus::Bitmap *pBmp, bool bKeepAlpha = true);
 	static bool SaveImage(HBITMAP hBitmap, CMMString strFile);
 	static bool SaveImage(Gdiplus::Bitmap *pBmp, CMMString strFile);

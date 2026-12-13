@@ -2532,7 +2532,7 @@ HBITMAP CDUIRenderEngine::CopyBitmap(HBITMAP hBitmap, Gdiplus::ARGB dwFilterColo
 	return hBmpClone;
 }
 
-Gdiplus::Bitmap * CDUIRenderEngine::GetAlphaBitmap(HBITMAP hBitmap, bool bPreMultiplyArgb)
+Gdiplus::Bitmap * CDUIRenderEngine::GetAlphaBitmap(HBITMAP hBitmap, bool bPreMultiplyArgb, bool bNeedPreMultiplyArgb)
 {
 	if (NULL == hBitmap) return NULL;
 
@@ -2612,6 +2612,25 @@ Gdiplus::Bitmap * CDUIRenderEngine::GetAlphaBitmap(HBITMAP hBitmap, bool bPreMul
 			nLinesize);
 	}
 #endif
+
+	//只有标成 PARGB 且明确要求时才把非预乘 BGRA 就地预乘（alpha=255 不变）。
+	//用 bitmapData.Stride 定位，不假设 Stride==nLinesize。
+	if (bPreMultiplyArgb && bNeedPreMultiplyArgb)
+	{
+		const int nStride = bitmapData.Stride;
+		for (int y = 0; y < nHeight; y++)
+		{
+			BYTE *pRow = pixelsDest + y * nStride;
+			for (int x = 0; x < bmp.bmWidth; x++)
+			{
+				BYTE *pPixel = pRow + x * 4;
+				const BYTE a = pPixel[3];
+				pPixel[0] = (BYTE)((pPixel[0] * a + 127) / 255);		//B
+				pPixel[1] = (BYTE)((pPixel[1] * a + 127) / 255);		//G
+				pPixel[2] = (BYTE)((pPixel[2] * a + 127) / 255);		//R
+			}
+		}
+	}
 
 	pBitmap->UnlockBits(&bitmapData);
 	return pBitmap;
