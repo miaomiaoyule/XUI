@@ -1532,7 +1532,7 @@ bool CDUIControlBase::OnDuiMouseMove(const CDUIPoint &pt, const DuiMessage &Msg)
 		&& GetParent()->IsAnimateDrag()
 		&& NULL == m_pOwnerModelCtrl
 		&& false == IsWinDragEnabled()
-		&& (CDUIWnd::MapKeyState() & MK_LBUTTON))
+		&& (Msg.wParam & MK_LBUTTON))
 	{
 		if (false == m_pParent->IsAnimateDraging())
 		{
