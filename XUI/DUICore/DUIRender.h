@@ -70,7 +70,9 @@ public:
 	// Description:	生成图标倒影位图，尺寸由 pBmp 决定，生成“图标区 + 圆点区 + 倒影区”
 	// pBmp			: 图标位图（任意格式，内部统一转 32bppARGB，1:1 不缩放，
 	//				  其宽高即图标区宽高）
-	// fReflectRatio: 倒影高 / 图标高（0.3~0.6 常用），倒影不会超过图标自身高度
+	// fReflectRatio: 倒影高 / 图标高（0.3~0.6 常用），倒影不会超过图标自身高度；
+	//				  0 = 不生成倒影，此时返回原图（有圆点则为原图 + 圆点区，无圆点则纯原图拷贝），
+	//				  不再返回空图
 	// fMaxAlpha	: 倒影最实处（贴图标边的水平中心）的不透明度（0~1）
 	// fVertPow		: 垂直衰减指数，1 = 线性，>1 消失更快
 	// fSideAlpha	: 两侧包络底限（0~1）。1.0 = 整行均匀（基础镜面）；
@@ -83,7 +85,8 @@ public:
 	//				  为 0 只留出占位区域不渲染
 	// bIncludeSource: true = 输出图上方包含原图、下方为倒影（有圆点时中间隔开，
 	//				  输出高度 = 图标高 + 圆点占位高 + 倒影高）；
-	//				  false = 仅倒影（默认，输出高度 = 倒影高）
+	//				  false = 仅倒影（默认，输出高度 = 倒影高）；
+	//				  fReflectRatio = 0 时强制按 true 处理，保证结果不为空
 	// 返回: 32bppPARGB 位图，调用方负责 delete；失败返回 nullptr
 	//************************************
 	static Gdiplus::Bitmap * GenerateReflectionBitmap(Gdiplus::Bitmap *pBmp,

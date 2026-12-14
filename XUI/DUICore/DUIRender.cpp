@@ -2232,8 +2232,13 @@ Gdiplus::Bitmap * CDUIRenderEngine::GenerateReflectionBitmap(Gdiplus::Bitmap *pB
 	if (nW <= 0 || nSrcH <= 0) return nullptr;
 
 	int nRefH = static_cast<int>(nSrcH * fReflectRatio + 0.5f);
-	if (nRefH < 1) return nullptr;
+	if (nRefH < 0) nRefH = 0;
 	if (nRefH > nSrcH) nRefH = nSrcH;			//倒影不超过图标自身高度
+
+	//no reflection: keep the source so the result is never empty. with a dot
+	//it becomes source + dot zone; without one it is just a copy of the source.
+	//do this before bDotZone below is computed so the dot zone follows it
+	if (0 == nRefH) bIncludeSource = true;
 
 	//参数收敛到合法区间
 	fMaxAlpha = (fMaxAlpha < 0.0f) ? 0.0f : ((fMaxAlpha > 1.0f) ? 1.0f : fMaxAlpha);
