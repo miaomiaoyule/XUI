@@ -2232,8 +2232,13 @@ Gdiplus::Bitmap * CDUIRenderEngine::GenerateReflectionBitmap(Gdiplus::Bitmap *pB
 	if (nW <= 0 || nSrcH <= 0) return nullptr;
 
 	int nRefH = static_cast<int>(nSrcH * fReflectRatio + 0.5f);
-	if (nRefH < 1) return nullptr;
+	if (nRefH < 0) nRefH = 0;
 	if (nRefH > nSrcH) nRefH = nSrcH;			//倒影不超过图标自身高度
+
+	//no reflection: keep the source so the result is never empty. with a dot
+	//it becomes source + dot zone; without one it is just a copy of the source.
+	//do this before bDotZone below is computed so the dot zone follows it
+	if (0 == nRefH) bIncludeSource = true;
 
 	//参数收敛到合法区间
 	fMaxAlpha = (fMaxAlpha < 0.0f) ? 0.0f : ((fMaxAlpha > 1.0f) ? 1.0f : fMaxAlpha);
@@ -2532,7 +2537,7 @@ HBITMAP CDUIRenderEngine::CopyBitmap(HBITMAP hBitmap, Gdiplus::ARGB dwFilterColo
 	return hBmpClone;
 }
 
-Gdiplus::Bitmap * CDUIRenderEngine::GetAlphaBitmap(HBITMAP hBitmap, bool bPreMultiplyArgb)
+Gdiplus::Bitmap * CDUIRenderEngine::GetAlphaBitmap(HBITMAP hBitmap, bool bPreMultiplyArgb, bool bNeedPreMultiplyArgb)
 {
 	if (NULL == hBitmap) return NULL;
 
@@ -2612,6 +2617,25 @@ Gdiplus::Bitmap * CDUIRenderEngine::GetAlphaBitmap(HBITMAP hBitmap, bool bPreMul
 			nLinesize);
 	}
 #endif
+
+	//只有标成 PARGB 且明确要求时才把非预乘 BGRA 就地预乘（alpha=255 不变）。
+	//用 bitmapData.Stride 定位，不假设 Stride==nLinesize。
+	if (bPreMultiplyArgb && bNeedPreMultiplyArgb)
+	{
+		const int nStride = bitmapData.Stride;
+		for (int y = 0; y < nHeight; y++)
+		{
+			BYTE *pRow = pixelsDest + y * nStride;
+			for (int x = 0; x < bmp.bmWidth; x++)
+			{
+				BYTE *pPixel = pRow + x * 4;
+				const BYTE a = pPixel[3];
+				pPixel[0] = (BYTE)((pPixel[0] * a + 127) / 255);		//B
+				pPixel[1] = (BYTE)((pPixel[1] * a + 127) / 255);		//G
+				pPixel[2] = (BYTE)((pPixel[2] * a + 127) / 255);		//R
+			}
+		}
+	}
 
 	pBitmap->UnlockBits(&bitmapData);
 	return pBitmap;
