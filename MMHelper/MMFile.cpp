@@ -1167,7 +1167,7 @@ bool CMMFile::RemoveFileByHasName(CMMString strPath, CMMString strHasName)
 
 		if (-1 != strFile.find(strHasName))
 		{
-			DeleteFile(strPath + strFile);
+			CMMFile::OperatorFileOrFolder(strPath + strFile, _T(""), FO_DELETE);
 		}
 
 		//path
@@ -1235,8 +1235,8 @@ bool CMMFile::OpenFolderAndSelectFile(CMMString strFileFull)
 
 bool CMMFile::OperatorFileOrFolder(CMMString strSrc, CMMString strDest, int nOperator, bool bUI, bool bMultiFile, bool bSameDir)
 {
-	strSrc += _T('\0');
-	strDest += _T('\0');
+	strSrc.push_back(_T('\0'));
+	strDest.push_back(_T('\0'));
 
 	SHFILEOPSTRUCT FileOp = {};
 	SecureZeroMemory((void*)&FileOp, sizeof(SHFILEOPSTRUCT));

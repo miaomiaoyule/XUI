@@ -710,6 +710,38 @@ MapDuiImageBase CDUIGlobal::GetImageResourceAll()
 	return m_mapResourceImage;
 }
 
+CDUIImageBase * CDUIGlobal::EnsureImageResource(const CMMString &strFileFull, CMMString strResName)
+{
+	if (strFileFull.empty() || false == PathFileExists(strFileFull)) return NULL;
+
+	//has
+	if (false == strResName.empty())
+	{
+		CDUIImageBase *pImageBase = GetImageResource(strResName);
+		if (pImageBase)
+		{
+			pImageBase->SetImageFile(strFileFull);
+
+			return pImageBase;
+		}
+	}
+	else
+	{
+		strResName = CMMService::ProductGUID();
+	}
+
+	//new
+	CDUIImageBase *pImageBase = new CDUIImageBase(strResName, strFileFull);
+	if (false == AddResource(pImageBase))
+	{
+		MMSafeDelete(pImageBase);
+
+		return NULL;
+	}
+
+	return pImageBase;
+}
+
 bool CDUIGlobal::RemoveImageResource(const CMMString &strName)
 {
 	auto FindIt = m_mapResourceImage.find(strName);
@@ -721,7 +753,7 @@ bool CDUIGlobal::RemoveImageResource(const CMMString &strName)
 	m_mapResourceImage.erase(FindIt);
 
 	CMMString strImage = pImageBase->GetImageFileFull();
-	if (true == PathFileExists(strImage) && false == DeleteFile(strImage))
+	if (true == PathFileExists(strImage) && false == CMMFile::OperatorFileOrFolder(strImage, _T(""), FO_DELETE))
 	{
 		assert(false);
 		return false;
@@ -833,7 +865,7 @@ bool CDUIGlobal::RemoveDui(const CMMString &strName)
 
 	//file
 	CMMString strFile = GetDuiFileFull(strName);
-	DeleteFile(strFile);
+	CMMFile::OperatorFileOrFolder(strFile, _T(""), FO_DELETE);
 
 	m_vecDui.erase(FindIt);
 

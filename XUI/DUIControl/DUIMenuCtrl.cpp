@@ -472,6 +472,11 @@ bool CDUIMenuItemCtrl::IsChecked()
 	return m_bCheckMenu;
 }
 
+CDUIMenuWnd * CDUIMenuItemCtrl::GetExpandMenuWnd()
+{
+	return m_pExpandMenuWnd;
+}
+
 CDUIMenuCtrl * CDUIMenuItemCtrl::GetExpandMenuView() const
 {
 	if (NULL == m_pExpandMenuWnd) return NULL;

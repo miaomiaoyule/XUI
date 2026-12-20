@@ -223,6 +223,7 @@ public:
 	CDUIImageBase * GetImageResource(int nIndex);
 	CDUIImageBase * GetImageResourceByFile(const CMMString &strFileFull);
 	MapDuiImageBase GetImageResourceAll();
+	CDUIImageBase * EnsureImageResource(const CMMString &strFileFull, CMMString strResName = _T(""));
 	bool RemoveImageResource(const CMMString &strName);
 
 	int GetDuiCount(enDuiType DuiType);

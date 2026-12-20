@@ -120,6 +120,7 @@ public:
 	virtual bool IsChecked();
 
 	//function
+	virtual CDUIMenuWnd * GetExpandMenuWnd();
 	virtual CDUIMenuCtrl * GetExpandMenuView() const;
 	virtual CDUIMenuItemCtrl * GetExpandMenuItemFromIndex(int nIndex) const;
 	virtual CDUIMenuItemCtrl * GetExpandMenuItemFromID(UINT uCtrlID) const;
