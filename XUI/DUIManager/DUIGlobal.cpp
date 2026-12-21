@@ -786,7 +786,7 @@ MapDuiImageBase CDUIGlobal::GetImageResourceAll()
 
 CDUIImageBase * CDUIGlobal::EnsureImageResource(const CMMString &strFileFull, CMMString strResName)
 {
-	if (strFileFull.empty() || false == PathFileExists(strFileFull)) return NULL;
+	if (strFileFull.empty()) return NULL;
 
 	//has
 	if (false == strResName.empty())
