@@ -138,6 +138,7 @@ private:
 	//zipres
 	HZIPDT								m_hResourceZip = NULL;
 	std::vector<BYTE>					m_vecZipData;
+	VecDuiExtendZip						m_vecExtendZip;
 
 	//gdiplus
 #ifndef DuiPlatform_SDL
@@ -163,6 +164,13 @@ public:
 	bool LoadProjectFromZip(LPCTSTR lpszZipFile, LPCTSTR lpszPassword, LPCTSTR lpszProjName);
 	bool LoadProjectFromZip(void *pData, UINT uDataLen, LPCTSTR lpszPassword, LPCTSTR lpszProjName);
 	bool LoadProjectFromResZip(HINSTANCE hResModule, LPCTSTR lpszZipName, LPCTSTR lpszPassword, LPCTSTR lpszProjName, LPCTSTR lpszResType = _T("ZIP"));
+
+	//extend zip resource (lazy-open, not loaded into memory by default)
+	bool SetExtendZipFiles(const VecDuiExtendZip &vecExtendZip);
+	bool AddExtendZipFile(LPCTSTR lpszZipFile, LPCTSTR lpszPassword = NULL);
+	bool RemoveExtendZipFile(LPCTSTR lpszZipFile);
+	void ClearExtendZipFiles();
+
 	CMMString GetDuiLastError();
 	void SetDuiLastError(CMMString strError);
 	enDuiResVersion GetResVersion() { return m_DuiResVersion; }
@@ -198,6 +206,7 @@ public:
 public:
 	//data
 	bool ExtractResourceData(vector<BYTE> &vecData, CMMString strFile);
+	bool ExtractDataFromZipHandle(HZIPDT hz, const CMMString &strFile, vector<BYTE> &vecData);
 
 	//res obj
 	bool RegisterResourceCallBack(IDuiResourceCallBack *pIResourceCallBack);

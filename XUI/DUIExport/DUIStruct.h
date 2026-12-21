@@ -12,7 +12,15 @@ struct tagDuiFile
 	CMMString							strFile;
 };
 
+struct tagDuiExtendZip
+{
+	CMMString							strFileFull = _T("");
+	CMMString							strPassword = _T("");
+	HZIPDT								hZip = NULL;		
+};
+
 typedef std::vector<tagDuiFile> VecDuiFile;
+typedef std::vector<tagDuiExtendZip> VecDuiExtendZip;
 
 //////////////////////////////////////////////////////////////////////////
 struct tagDuiTextStyle

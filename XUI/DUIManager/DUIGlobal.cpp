@@ -260,7 +260,7 @@ bool CDUIGlobal::LoadProjectFromZip(void *pData, UINT uDataLen, LPCTSTR lpszPass
 
 	m_DuiFileResType = DuiFileResType_Zip;
 	m_vecZipData.assign((BYTE*)pData, (BYTE*)pData + uDataLen);
-	m_hResourceZip = OpenZip(m_vecZipData.data(), m_vecZipData.size(), 3, lpszPassword);
+	m_hResourceZip = OpenZip(m_vecZipData.data(), m_vecZipData.size(), ZIP_MEMORY, lpszPassword);
 	if (NULL == m_hResourceZip) return false;
 
 	//load
@@ -298,7 +298,7 @@ bool CDUIGlobal::LoadProjectFromResZip(HINSTANCE hResModule, LPCTSTR lpszZipName
 	ReleaseDui();
 
 	m_DuiFileResType = DuiFileResType_ResZip;
-	m_hResourceZip = OpenZip(m_vecZipData.data(), m_vecZipData.size(), 3, lpszPassword);
+	m_hResourceZip = OpenZip(m_vecZipData.data(), m_vecZipData.size(), ZIP_MEMORY, lpszPassword);
 	if (NULL == m_hResourceZip) return false;
 
 	//load
@@ -311,6 +311,80 @@ bool CDUIGlobal::LoadProjectFromResZip(HINSTANCE hResModule, LPCTSTR lpszZipName
 
 	return true;
 #endif
+}
+
+bool CDUIGlobal::SetExtendZipFiles(const VecDuiExtendZip &vecExtendZip)
+{
+	std::lock_guard<std::recursive_mutex> Lock(m_DataLock);
+
+	//replace all: close the old handles first, then keep the new list.
+	//the zip files are NOT opened here, they stay closed until a resource
+	//is really looked up, so setting them costs no memory at all
+	ClearExtendZipFiles();
+
+	for (auto &ExtendZip : vecExtendZip)
+	{
+		if (ExtendZip.strFileFull.empty()) continue;
+
+		tagDuiExtendZip NewZip = ExtendZip;
+		NewZip.hZip = NULL;		//always start closed, ignore any handle from the caller
+
+		m_vecExtendZip.push_back(NewZip);
+	}
+
+	return true;
+}
+
+bool CDUIGlobal::AddExtendZipFile(LPCTSTR lpszZipFile, LPCTSTR lpszPassword)
+{
+	std::lock_guard<std::recursive_mutex> Lock(m_DataLock);
+
+	if (NULL == lpszZipFile || _T('\0') == lpszZipFile[0]) return false;
+
+	tagDuiExtendZip ExtendZip;
+	ExtendZip.strFileFull = lpszZipFile;
+	ExtendZip.strPassword = (NULL != lpszPassword) ? lpszPassword : _T("");
+	ExtendZip.hZip = NULL;
+
+	m_vecExtendZip.push_back(ExtendZip);
+
+	return true;
+}
+
+bool CDUIGlobal::RemoveExtendZipFile(LPCTSTR lpszZipFile)
+{
+	std::lock_guard<std::recursive_mutex> Lock(m_DataLock);
+
+	if (NULL == lpszZipFile) return false;
+
+	for (auto It = m_vecExtendZip.begin(); It != m_vecExtendZip.end(); ++It)
+	{
+		if (0 != It->strFileFull.CompareNoCase(lpszZipFile)) continue;
+
+		CloseZip(It->hZip);
+		It->hZip = NULL;
+
+		m_vecExtendZip.erase(It);
+
+		return true;
+	}
+
+	return false;
+}
+
+void CDUIGlobal::ClearExtendZipFiles()
+{
+	std::lock_guard<std::recursive_mutex> Lock(m_DataLock);
+
+	for (auto &ExtendZip : m_vecExtendZip)
+	{
+		CloseZip(ExtendZip.hZip);
+		ExtendZip.hZip = NULL;
+	}
+
+	m_vecExtendZip.clear();
+
+	return;
 }
 
 CMMString CDUIGlobal::GetDuiLastError()
@@ -982,6 +1056,9 @@ bool CDUIGlobal::CloseProject(bool bSaveProject)
 	ReleaseResource();
 	ReleaseDui();
 
+	//close and clear the extend zip files, they are project scoped
+	ClearExtendZipFiles();
+
 	m_bProjectExist = false;
 
 	return true;
@@ -1601,6 +1678,8 @@ bool CDUIGlobal::ExtractResourceData(vector<BYTE> &vecData, CMMString strFile)
 	}
 #endif
 
+	vecData.clear();
+
 	do
 	{
 		//full path
@@ -1610,24 +1689,46 @@ bool CDUIGlobal::ExtractResourceData(vector<BYTE> &vecData, CMMString strFile)
 		if (DuiFileResType_Zip == GetDuiFileResType()
 			|| DuiFileResType_ResZip == GetDuiFileResType())
 		{
+			//project zip first
 			HZIPDT hz = (HZIPDT)GetResourceZipHandle();
-			if (NULL == hz) break;
+			if (ExtractDataFromZipHandle(hz, strFile, vecData)) break;
 
-			ZIPENTRYDT ze = {};
-			int i = 0;
-
-			strFile.Replace(_T("\\"), _T("/"));
-			if (0 != FindZipItem(hz, strFile, true, &i, &ze)) break;
-
-			DWORD dwSize = ze.unc_size;
-			if (0 == dwSize) return false;
-
-			vecData.resize(dwSize);
-			int res = UnzipItem(hz, i, vecData.data(), dwSize, 3);
-			if (0x00000000 != res && 0x00000600 != res)
+			//extend zips: opened lazily by file name, not loaded into memory.
+			//the first lookup opens the handle and it is reused afterwards,
+			//all closed when the project is closed
+			std::lock_guard<std::recursive_mutex> Lock(m_DataLock);
+			for (auto &ExtendZip : m_vecExtendZip)
 			{
-				vecData.clear();
-				return false;
+				if (NULL == ExtendZip.hZip)
+				{
+					CMMString strZipFileFull = ExtendZip.strFileFull;
+
+					//relative path
+#if defined(DuiPlatform_SDL) && !defined(WIN32)
+					if (strZipFileFull.empty() || _T('/') != strZipFileFull[0])
+					{
+						strZipFileFull = CMMService::GetWorkDirectory() + _T('/') + strZipFileFull;
+					}
+					strZipFileFull.Replace(_T('\\'), _T('/'));
+#else
+					if (-1 == strZipFileFull.find(_T(':')))
+					{
+						strZipFileFull = CMMService::GetWorkDirectory() + _T('\\') + strZipFileFull;
+					}
+#endif
+
+					LPCTSTR lpszPassword = ExtendZip.strPassword.empty() ? _T("") : ExtendZip.strPassword.c_str();
+					ExtendZip.hZip = OpenZip((void *)strZipFileFull.c_str(), 0, ZIP_FILENAME, lpszPassword);
+				}
+
+				HZIPDT hzExtend = ExtendZip.hZip;
+				if (NULL == hzExtend) continue;
+
+				if (ExtractDataFromZipHandle(hzExtend, strFile, vecData)) break;
+			}
+			if (false == vecData.empty())
+			{
+				break;
 			}
 		}
 
@@ -1643,6 +1744,31 @@ bool CDUIGlobal::ExtractResourceData(vector<BYTE> &vecData, CMMString strFile)
 		}
 
 		return CMMFile::GetFileData(strFile, vecData);
+	}
+
+	return true;
+}
+
+bool CDUIGlobal::ExtractDataFromZipHandle(HZIPDT hz, const CMMString &strFile, vector<BYTE> &vecData)
+{
+	if (NULL == hz) return false;
+
+	ZIPENTRYDT ze = {};
+	int i = 0;
+
+	CMMString strZipFile = strFile;
+	strZipFile.Replace(_T("\\"), _T("/"));
+	if (0 != FindZipItem(hz, strZipFile, true, &i, &ze)) return false;
+
+	DWORD dwSize = ze.unc_size;
+	if (0 == dwSize) return false;
+
+	vecData.resize(dwSize);
+	int res = UnzipItem(hz, i, vecData.data(), dwSize, 3);
+	if (0x00000000 != res && 0x00000600 != res)
+	{
+		vecData.clear();
+		return false;
 	}
 
 	return true;
