@@ -1742,7 +1742,7 @@ bool CDUIGlobal::ExtractResourceData(vector<BYTE> &vecData, CMMString strFile)
 	} while (false);
 
 	//file
-	if (DuiFileResType_File == GetDuiFileResType() || vecData.empty())
+	if (vecData.empty())
 	{
 		//full path
 		if (false == bFullPath)
