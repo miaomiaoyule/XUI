@@ -1696,42 +1696,44 @@ bool CDUIGlobal::ExtractResourceData(vector<BYTE> &vecData, CMMString strFile)
 		{
 			//project zip first
 			HZIPDT hz = (HZIPDT)GetResourceZipHandle();
-			if (ExtractDataFromZipHandle(hz, strFile, vecData)) break;
-
-			//extend zips: opened lazily by file name, not loaded into memory.
-			//the first lookup opens the handle and it is reused afterwards,
-			//all closed when the project is closed
-			std::lock_guard<std::recursive_mutex> Lock(m_DataLock);
-			for (auto &ExtendZip : m_vecExtendZip)
+			if (ExtractDataFromZipHandle(hz, strFile, vecData) && false == vecData.empty())
 			{
-				if (NULL == ExtendZip.hZip)
-				{
-					CMMString strZipFileFull = ExtendZip.strFileFull;
+				break;
+			}
+		}
 
-					//relative path
+		//extend zips: opened lazily by file name, not loaded into memory.
+		//the first lookup opens the handle and it is reused afterwards,
+		//all closed when the project is closed
+		std::lock_guard<std::recursive_mutex> Lock(m_DataLock);
+		for (auto &ExtendZip : m_vecExtendZip)
+		{
+			if (NULL == ExtendZip.hZip)
+			{
+				CMMString strZipFileFull = ExtendZip.strFileFull;
+
+				//relative path
 #if defined(DuiPlatform_SDL) && !defined(WIN32)
-					if (strZipFileFull.empty() || _T('/') != strZipFileFull[0])
-					{
-						strZipFileFull = CMMService::GetWorkDirectory() + _T('/') + strZipFileFull;
-					}
-					strZipFileFull.Replace(_T('\\'), _T('/'));
+				if (strZipFileFull.empty() || _T('/') != strZipFileFull[0])
+				{
+					strZipFileFull = CMMService::GetWorkDirectory() + _T('/') + strZipFileFull;
+				}
+				strZipFileFull.Replace(_T('\\'), _T('/'));
 #else
-					if (-1 == strZipFileFull.find(_T(':')))
-					{
-						strZipFileFull = CMMService::GetWorkDirectory() + _T('\\') + strZipFileFull;
-					}
+				if (-1 == strZipFileFull.find(_T(':')))
+				{
+					strZipFileFull = CMMService::GetWorkDirectory() + _T('\\') + strZipFileFull;
+				}
 #endif
 
-					LPCTSTR lpszPassword = ExtendZip.strPassword.empty() ? _T("") : ExtendZip.strPassword.c_str();
-					ExtendZip.hZip = OpenZip((void *)strZipFileFull.c_str(), 0, ZIP_FILENAME, lpszPassword);
-				}
-
-				HZIPDT hzExtend = ExtendZip.hZip;
-				if (NULL == hzExtend) continue;
-
-				if (ExtractDataFromZipHandle(hzExtend, strFile, vecData)) break;
+				LPCTSTR lpszPassword = ExtendZip.strPassword.empty() ? _T("") : ExtendZip.strPassword.c_str();
+				ExtendZip.hZip = OpenZip((void *)strZipFileFull.c_str(), 0, ZIP_FILENAME, lpszPassword);
 			}
-			if (false == vecData.empty())
+
+			HZIPDT hzExtend = ExtendZip.hZip;
+			if (NULL == hzExtend) continue;
+
+			if (ExtractDataFromZipHandle(hzExtend, strFile, vecData) && false == vecData.empty())
 			{
 				break;
 			}

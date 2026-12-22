@@ -282,44 +282,38 @@ void CDUIImageBase::ConstructResource(int nScale)
 		{
 			break;
 		}
-		if (DuiImageType_Svg == ImageType)
-		{
-			if (m_strImageFile != strExtractFile && CDUIGlobal::GetInstance()->HasExtendZipFile())
-			{
-				strExtractFile = m_strImageFile;
-
-				continue;
-			}
-
-			::MessageBox(NULL, _T("Extract Svg Image Fail！"), _T("Error"), MB_OK);
-
-			return;
-		}
-		if (m_mapDpiImageInfo[100].hBitmap)
-		{
-			return;
-		}
 
 		//restore 100%
-		strFile.Replace(strScale, _T(""));
-		if (false == CDUIGlobal::GetInstance()->ExtractResourceData(vecData, strFile) || vecData.empty())
+		if (false == strScale.empty() && NULL == m_mapDpiImageInfo[100].hBitmap)
 		{
-			//::MessageBox(NULL, _T("Extract Image Fail！"), _T("Error"), MB_OK);
-			if (m_strImageFile != strExtractFile && CDUIGlobal::GetInstance()->HasExtendZipFile())
+			strFile.Replace(strScale, _T(""));
+			nScale = 100;
+			if (CDUIGlobal::GetInstance()->ExtractResourceData(vecData, strFile) && false == vecData.empty())
 			{
-				strExtractFile = m_strImageFile;
-
-				continue;
+				break;
 			}
+		}
+		
+		//from extend zip
+		if (m_strImageFile != strExtractFile && CDUIGlobal::GetInstance()->HasExtendZipFile())
+		{
+			strExtractFile = m_strImageFile;
 
-			return;
+			continue;
 		}
 
-		nScale = 100;
+		if (NULL == m_mapDpiImageInfo[100].hBitmap)
+		{
+			::MessageBox(NULL, _T("Extract Image Fail！"), _T("Error"), MB_OK);
+		}
 
 		break;
 
 	} while (true);
+	if (vecData.empty())
+	{
+		return;
+	}
 
 	//check file type by content
 	if (DuiImageType_Svg != ImageType && strExt.empty() && CMMFile::IsSvgFile(vecData))
