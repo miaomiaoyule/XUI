@@ -313,6 +313,11 @@ bool CDUIGlobal::LoadProjectFromResZip(HINSTANCE hResModule, LPCTSTR lpszZipName
 #endif
 }
 
+bool CDUIGlobal::HasExtendZipFile()
+{
+	return false == m_vecExtendZip.empty();
+}
+
 bool CDUIGlobal::SetExtendZipFiles(const VecDuiExtendZip &vecExtendZip)
 {
 	std::lock_guard<std::recursive_mutex> Lock(m_DataLock);

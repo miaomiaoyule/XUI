@@ -166,6 +166,7 @@ public:
 	bool LoadProjectFromResZip(HINSTANCE hResModule, LPCTSTR lpszZipName, LPCTSTR lpszPassword, LPCTSTR lpszProjName, LPCTSTR lpszResType = _T("ZIP"));
 
 	//extend zip resource (lazy-open, not loaded into memory by default)
+	bool HasExtendZipFile();
 	bool SetExtendZipFiles(const VecDuiExtendZip &vecExtendZip);
 	bool AddExtendZipFile(LPCTSTR lpszZipFile, LPCTSTR lpszPassword = NULL);
 	bool RemoveExtendZipFile(LPCTSTR lpszZipFile);
