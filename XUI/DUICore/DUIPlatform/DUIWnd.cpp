@@ -174,6 +174,7 @@ bool CDUIWnd::KillTimer(CDUIPropertyObject *pPropObj, UINT uTimerID)
 #endif
 
 				TimerInfo.bKilled = true;
+				m_vecTimers.erase(m_vecTimers.begin() + n);
 
 				return true;
 			}

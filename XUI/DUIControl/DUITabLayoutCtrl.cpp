@@ -79,6 +79,11 @@ void CDUITabLayoutCtrl::OnAnimationStop(int nAnimationID)
 
 	pChildOldSel->SetVisible(false);
 
+	if (m_pWndOwner)
+	{
+		m_pWndOwner->SendNotify(this, DuiNotify_TabSelectChanged, GetCurSel(), m_nOldSel);
+	}
+
 	NeedRefreshView();
 
 	return;
@@ -356,8 +361,10 @@ void CDUITabLayoutCtrl::SelectItem(int nIndex)
 		}
 
 		StopAnimation();
-
 		StartAnimation();
+
+		//if donot return, under notify cursel is not in parent range so no pos, so after animate notify
+		return;
 	}
 
 	if (m_pWndOwner)
