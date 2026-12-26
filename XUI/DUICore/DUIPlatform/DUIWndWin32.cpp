@@ -1050,8 +1050,8 @@ LRESULT CDUIWndWin32::OnGetMinMaxInfo(WPARAM wParam, LPARAM lParam)
 	lpMMI->ptMaxPosition.x = rcWork.left;
 	lpMMI->ptMaxPosition.y = rcWork.top;
 
-	lpMMI->ptMaxSize.x = rcWork.GetWidth();
-	lpMMI->ptMaxSize.y = rcWork.GetHeight();
+	lpMMI->ptMaxSize.x = GetWndMaxSize().cx == 0 ? rcWork.GetWidth() : GetWndMaxSize().cx;
+	lpMMI->ptMaxSize.y = GetWndMaxSize().cy == 0 ? rcWork.GetHeight() : GetWndMaxSize().cy;
 
 	lpMMI->ptMaxTrackSize.x = GetWndMaxSize().cx == 0 ? rcWork.GetWidth() : GetWndMaxSize().cx;
 	lpMMI->ptMaxTrackSize.y = GetWndMaxSize().cy == 0 ? rcWork.GetHeight() : GetWndMaxSize().cy;

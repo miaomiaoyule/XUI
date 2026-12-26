@@ -304,7 +304,7 @@ void CDUIImageBase::ConstructResource(int nScale)
 
 		if (NULL == m_mapDpiImageInfo[100].hBitmap)
 		{
-			::MessageBox(NULL, _T("Extract Image Fail！"), _T("Error"), MB_OK);
+			//::MessageBox(NULL, _T("Extract Image Fail！"), _T("Error"), MB_OK);
 		}
 
 		break;
