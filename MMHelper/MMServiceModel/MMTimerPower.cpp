@@ -5,27 +5,34 @@
 struct tagTimerNode
 {
 	void *								pOwner = nullptr;
-	uint32_t							uTimeID = 0;
-	uint32_t							uTimeTarget = 0;
+	uint32_t							uTimerID = 0;
+	uint32_t							uTimerTarget = 0;
 	uint32_t							uElapse = 0;
 	FuncTimer							pCallBack = NULL;
+	bool								bRepeat = false;
+	bool								bKilled = false;
 
-	tagTimerNode(void *pOwner, uint32_t uTimeID, uint32_t uTimeTarget, uint32_t uElapse, FuncTimer pCallBack)
+	tagTimerNode()
+	{
+
+	}
+	tagTimerNode(void *pOwner, uint32_t uTimerID, uint32_t uTimerTarget, uint32_t uElapse, FuncTimer pCallBack, bool bRepeat)
 		: pOwner(pOwner)
-		, uTimeID(uTimeID)
-		, uTimeTarget(uTimeTarget)
+		, uTimerID(uTimerID)
+		, uTimerTarget(uTimerTarget)
 		, uElapse(uElapse)
 		, pCallBack(pCallBack)
+		, bRepeat(bRepeat)
 	{
 
 	}
 	bool operator < (const tagTimerNode &NodeComp) const
 	{
-		return uTimeTarget < NodeComp.uTimeTarget;
+		return uTimerTarget < NodeComp.uTimerTarget;
 	}
 	bool operator == (const tagTimerNode &NodeComp)
 	{
-		return (uTimeID == NodeComp.uTimeID && pOwner == NodeComp.pOwner);
+		return (uTimerID == NodeComp.uTimerID && pOwner == NodeComp.pOwner);
 	}
 };
 
@@ -100,7 +107,7 @@ struct CMMTimerPower::tagData
 		return;
 	}
 
-	void SetTimer(uint32_t uTimerID, uint32_t uElapse, FuncTimer pCallBack, void *pOwner)
+	void SetTimer(uint32_t uTimerID, uint32_t uElapse, bool bRepeat, FuncTimer pCallBack, void *pOwner)
 	{
 		if (bStop || NULL == pCallBack) return;
 
@@ -109,12 +116,15 @@ struct CMMTimerPower::tagData
 		{
 			std::lock_guard<std::recursive_mutex> Lock(DataLock);
 
-			uint32_t uTimeTarget = uTimeCur + uElapse;
-			queTimerTask.push_back({ pOwner, uTimerID, uTimeTarget, uElapse, pCallBack });
-			std::sort(queTimerTask.begin(), queTimerTask.end(), [&](tagTimerNode &First, tagTimerNode &Next)
-			{
-				return First < Next;
-			});
+			uint32_t uTimerTarget = uTimeCur + uElapse;
+			tagTimerNode TimerNode;
+			TimerNode.pOwner = pOwner;
+			TimerNode.uTimerID = uTimerID;
+			TimerNode.uTimerTarget = uTimerTarget;
+			TimerNode.uElapse = uElapse;
+			TimerNode.bRepeat = bRepeat;
+			TimerNode.pCallBack = pCallBack;
+			queTimerTask.push_back(TimerNode);
 		}
 
 		return;
@@ -124,13 +134,16 @@ struct CMMTimerPower::tagData
 	{
 		std::lock_guard<std::recursive_mutex> Lock(DataLock);
 
-		auto pFind = find_if(queTimerTask.begin(), queTimerTask.end(),
-			[&](tagTimerNode &NodeComp)
+		auto pFind = find_if(queTimerTask.begin(), queTimerTask.end(), [=](const tagTimerNode &NodeComp)
 		{
-			return (NodeComp.pOwner == pOwner && NodeComp.uTimeID == uTimerID);
+			return (NodeComp.pOwner == pOwner 
+				&& NodeComp.uTimerID == uTimerID
+				&& false == NodeComp.bKilled);
 		});
-
-		if (pFind != queTimerTask.end()) queTimerTask.erase(pFind);
+		if (pFind != queTimerTask.end())
+		{
+			pFind->bKilled = true;
+		}
 
 		return;
 	}
@@ -139,21 +152,13 @@ struct CMMTimerPower::tagData
 	{
 		std::lock_guard<std::recursive_mutex> Lock(DataLock);
 
-		while (true)
+		for (auto &TimerNode : queTimerTask)
 		{
-			auto pFind = find_if(queTimerTask.begin(), queTimerTask.end(),
-				[&](tagTimerNode &NodeComp)
+			if (TimerNode.pOwner == pOwner
+				&& false == TimerNode.bKilled)
 			{
-				return (NodeComp.pOwner == pOwner);
-			});
-
-			if (pFind != queTimerTask.end())
-			{
-				queTimerTask.erase(pFind);
-				continue;
+				TimerNode.bKilled = true;
 			}
-
-			break;
 		}
 
 		return;
@@ -169,28 +174,45 @@ struct CMMTimerPower::tagData
 		uTimeCur = GetTickCount();
 #endif
 
-		for (auto &TimerNode : queTimerTask)
+		bool bNeedClear = false;
+		for (int n = 0; n < queTimerTask.size(); n++)
 		{
-			if (TimerNode.uTimeTarget <= uTimeCur)
+			auto &TimerNode = queTimerTask[n];
+			if (TimerNode.uTimerTarget <= uTimeCur
+				&& false == TimerNode.bKilled)
 			{
 				TimerNode.pCallBack();
-				TimerNode.uTimeTarget = uTimeCur + TimerNode.uElapse;
+
+				if (TimerNode.bRepeat)
+				{
+					TimerNode.uTimerTarget = uTimeCur + TimerNode.uElapse;
+				}
+				else
+				{
+					TimerNode.bKilled = true;
+					bNeedClear = true;
+				}
+
 				continue;
 			}
-
-			break;
+			if (TimerNode.bKilled)
+			{
+				bNeedClear = true;
+			}
 		}
-		std::sort(queTimerTask.begin(), queTimerTask.end(), [&](tagTimerNode &First, tagTimerNode &Next)
+		if (bNeedClear)
 		{
-			return First < Next;
-		});
+			queTimerTask.erase(std::remove_if(queTimerTask.begin(), queTimerTask.end(), [](const tagTimerNode &TimerNode)
+			{
+				return TimerNode.bKilled;
+			}), queTimerTask.end());
+		}
 
 		return;
 	}
 };
 
 //////////////////////////////////////////////////////////////////////////
-
 CMMTimerPower::CMMTimerPower()
 {
 	return;
@@ -201,12 +223,6 @@ CMMTimerPower::~CMMTimerPower()
 	UnInit();
 
 	return;
-}
-
-CMMTimerPower * CMMTimerPower::GetInstance()
-{
-	static CMMTimerPower Obj;
-	return &Obj;
 }
 
 void CMMTimerPower::Init()
@@ -230,11 +246,11 @@ void CMMTimerPower::UnInit()
 	return;
 }
 
-void CMMTimerPower::SetTimer(uint32_t uTimerID, uint32_t uElapse, FuncTimer pCallBack, void *pOwner)
+void CMMTimerPower::SetTimer(uint32_t uTimerID, uint32_t uElapse, bool bRepeat, FuncTimer pCallBack, void *pOwner)
 {
 	if (NULL == m_pData) return;
 
-	return m_pData->SetTimer(uTimerID, uElapse, pCallBack, pOwner);
+	return m_pData->SetTimer(uTimerID, uElapse, bRepeat, pCallBack, pOwner);
 }
 
 void CMMTimerPower::KillTimer(uint32_t uTimerID, void *pOwner)
@@ -249,4 +265,21 @@ void CMMTimerPower::KillTimerAll(void *pOwner)
 	if (NULL == m_pData) return;
 
 	return m_pData->KillTimerAll(pOwner);
+}
+
+//////////////////////////////////////////////////////////////////////////
+CMMTimerPowerSingle::CMMTimerPowerSingle()
+{
+	return;
+}
+
+CMMTimerPowerSingle::~CMMTimerPowerSingle()
+{
+	return;
+}
+
+CMMTimerPowerSingle * CMMTimerPowerSingle::GetInstance()
+{
+	static CMMTimerPowerSingle Obj;
+	return &Obj;
 }

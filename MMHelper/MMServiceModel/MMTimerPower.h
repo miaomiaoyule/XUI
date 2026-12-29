@@ -11,7 +11,7 @@ class MMHELPER_API CMMTimerPower
 {
 	struct tagData;
 
-private:
+public:
 	CMMTimerPower();
 	~CMMTimerPower();
 
@@ -19,13 +19,24 @@ private:
 	tagData *							m_pData = NULL;
 
 public:
-	static CMMTimerPower * GetInstance();
 	void Init();
 	void UnInit();
 
-	void SetTimer(uint32_t uTimerID, uint32_t uElapse, FuncTimer pCallBack, void *pOwner);
+	void SetTimer(uint32_t uTimerID, uint32_t uElapse, bool bRepeat, FuncTimer pCallBack, void *pOwner);
 	void KillTimer(uint32_t uTimerID, void *pOwner);
 	void KillTimerAll(void *pOwner);
 };
+
+//////////////////////////////////////////////////////////////////////////
+class MMHELPER_API CMMTimerPowerSingle : public CMMTimerPower
+{
+protected:
+	CMMTimerPowerSingle();
+	~CMMTimerPowerSingle();
+
+public:
+	static CMMTimerPowerSingle * GetInstance();
+};
+
 
 #endif

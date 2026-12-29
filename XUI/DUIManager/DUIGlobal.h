@@ -23,6 +23,8 @@ class CColorGridWnd;
 class XUI_API CDUIGlobal 
 	: public CMMAsyncObject
 	, public CMMServiceItem
+	, public CMMTimerPower
+	, public CMMThreadPool
 {
 	friend class CDUIControlBase;
 	friend class CDUIContainerCtrl;
@@ -123,7 +125,6 @@ private:
 	std::recursive_mutex				m_DataLock;
 	bool								m_bInited = false;
 	bool								m_bProjectExist = false;
-	CMMThreadPool						m_ThreadPool;
 	CMMDpi								m_DpiInfo;
 	std::vector<HMODULE>				m_vecModuleExtendDll;
 	MapWnd								m_mapWnd;

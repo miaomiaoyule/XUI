@@ -6,7 +6,7 @@
 
 //////////////////////////////////////////////////////////////////////////
 CDUIGlobal::CDUIGlobal(void)
-	: CMMServiceItem(&m_ThreadPool)
+	: CMMServiceItem(this)
 {
 #ifndef DuiPlatform_SDL
 	//Gdiplus
@@ -70,10 +70,13 @@ bool CDUIGlobal::Init(HINSTANCE hInstance)
 	}
 
 	CMMServiceItem::Init();
+	CMMTimerPower::Init();
 
 	m_hInstance = hInstance;
 	m_bInited = true;
-	m_ThreadPool.Run(2);
+
+	//2 thread
+	Run(2);
 
 	//public res
 	LoadPublicResource();
@@ -90,11 +93,13 @@ bool CDUIGlobal::Init(HINSTANCE hInstance)
 bool CDUIGlobal::UnInit()
 {
 	if (false == m_bInited) return true;
-	if (false == CMMAsyncObject::UnInit()) return false;
-	if (false == CMMServiceItem::UnInit()) return false;
+
+	CMMAsyncObject::UnInit();
+	CMMServiceItem::UnInit();
+	CMMTimerPower::UnInit();
 
 	//stop thread
-	m_ThreadPool.Stop();
+	Stop();
 
 	//instance res
 	m_DuiFileResType = DuiFileResType_File;

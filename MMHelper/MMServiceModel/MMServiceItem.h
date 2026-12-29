@@ -4,8 +4,8 @@
 #pragma once
 
 #include "MMTimerPower.h"
-//////////////////////////////////////////////////////////////////////////
 
+//////////////////////////////////////////////////////////////////////////
 typedef std::unordered_map<uint32_t, FuncTimer> MapTimerFunc;
 
 class CMMThreadPool;
@@ -16,11 +16,12 @@ class MMHELPER_API CMMServiceItem
 	friend class CMMThreadPool;
 
 public:
-	CMMServiceItem(CMMThreadPool *pOwnerPool);
+	CMMServiceItem(CMMThreadPool *pOwnerPool, CMMTimerPower *pOwnerTimer = CMMTimerPowerSingle::GetInstance());
 	virtual ~CMMServiceItem();
 
 protected:
 	CMMThreadPool *								m_pOwnerPool = NULL;
+	CMMTimerPower *								m_pOwnerTimer = NULL;
 	std::recursive_mutex						m_TimerLock;
 	std::recursive_mutex						m_ExcuteLock;
 	std::recursive_mutex						m_UnInitedLock;
@@ -40,7 +41,7 @@ protected:
 	bool Lock();
 	bool UnLock();
 	bool Execute(PtrMMServiceMsg pMessage);
-	void SetTimer(uint32_t uTimerID, uint32_t uElapse, FuncTimer pFuncTimer);
+	void SetTimer(uint32_t uTimerID, uint32_t uElapse, bool bRepeat, FuncTimer pFuncTimer);
 	void KillTimer(uint32_t uTimerID);
 	void KillTimerAll();
 };

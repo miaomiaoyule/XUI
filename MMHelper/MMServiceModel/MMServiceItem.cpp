@@ -2,10 +2,10 @@
 #include "MMServiceItem.h"
 
 //////////////////////////////////////////////////////////////////////////
-CMMServiceItem::CMMServiceItem(CMMThreadPool *pOwnerPool)
+CMMServiceItem::CMMServiceItem(CMMThreadPool *pOwnerPool, CMMTimerPower *pOwnerTimer)
+	: m_pOwnerPool(pOwnerPool)
+	, m_pOwnerTimer(pOwnerTimer)
 {
-	m_pOwnerPool = pOwnerPool;
-
 	return;
 }
 
@@ -145,9 +145,9 @@ bool CMMServiceItem::Execute(PtrMMServiceMsg pMessage)
 	return true;
 }
 
-void CMMServiceItem::SetTimer(uint32_t uTimerID, uint32_t uElapse, FuncTimer pFuncTimer)
+void CMMServiceItem::SetTimer(uint32_t uTimerID, uint32_t uElapse, bool bRepeat, FuncTimer pFuncTimer)
 {
-	if (IsUnInited()) return;
+	if (IsUnInited() || NULL == m_pOwnerTimer) return;
 
 	//add
 	{
@@ -156,7 +156,7 @@ void CMMServiceItem::SetTimer(uint32_t uTimerID, uint32_t uElapse, FuncTimer pFu
 		m_mapTimeFunc[uTimerID] = pFuncTimer;
 	}
 
-	CMMTimerPower::GetInstance()->SetTimer(uTimerID, uElapse, [uTimerID, this]()
+	m_pOwnerTimer->SetTimer(uTimerID, uElapse, bRepeat, [uTimerID, this]()
 	{
 		auto pMsg = std::make_shared<M_ServiceItem_Timer>();
 		pMsg->uTimerID = uTimerID;
@@ -179,8 +179,10 @@ void CMMServiceItem::KillTimer(uint32_t uTimerID)
 			m_mapTimeFunc.erase(FintIt);
 		}
 	}
-
-	CMMTimerPower::GetInstance()->KillTimer(uTimerID, this);
+	if (m_pOwnerTimer)
+	{
+		m_pOwnerTimer->KillTimer(uTimerID, this);
+	}
 
 	return;
 }
@@ -193,8 +195,10 @@ void CMMServiceItem::KillTimerAll()
 
 		m_mapTimeFunc.clear();
 	}
-
-	CMMTimerPower::GetInstance()->KillTimerAll(this);
+	if (m_pOwnerTimer)
+	{
+		m_pOwnerTimer->KillTimerAll(this);
+	}
 
 	return;
 }

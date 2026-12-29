@@ -368,6 +368,7 @@ protected:
 
 	//help
 protected:
+	virtual UINT GenerateWinTimerID();
 	virtual void UpdateImeCompositionPos() {}
 	virtual void OnDuiDelayDelete();
 	virtual void OnDpiChanged(int nScalePre);

@@ -40,12 +40,6 @@ public:
 	LPVOID QueryInterface(REFGUID Guid, DWORD dwQueryVer) override;
 	CMMString GetDescribe() const override;
 
-	//timer
-	bool SetTimer(CDUIPropertyObject *pPropObj, UINT uTimerID, UINT uElapse) override;
-	bool KillTimer(CDUIPropertyObject *pPropObj, UINT uTimerID) override;
-	bool KillTimer(CDUIPropertyObject *pPropObj) override;
-	bool RemoveAllTimer() override;
-
 	//property
 protected:
 	void InitProperty() override;
@@ -60,7 +54,6 @@ protected:
 
 	//help
 protected:
-	UINT GenerateWinTimerID();
 	CDUIWnd * GetWndOwner() override;
 	void DispatchModelMouseEvent(CDUIControlBase *pCtrl, MouseEventPtr pFunc, const CDUIPoint &pt, const DuiMessage &Msg, bool bClick) override;
 	void DispatchModelKeyboardEvent(CDUIControlBase *pCtrl, KeyboardEventPtr pFunc, const DuiMessage &Msg) override;

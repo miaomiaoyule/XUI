@@ -402,7 +402,7 @@ bool CMMTCPSocketServer::StartService(WORD wServicePort, WORD wLinkCountLimit)
 		Init();
 
 		//timer power
-		CMMTimerPower::GetInstance()->Init();
+		CMMTimerPowerSingle::GetInstance()->Init();
 
 		//readwrite
 		int ThreadRWCount = max(1, dwThreadCount / 4);
@@ -430,7 +430,7 @@ bool CMMTCPSocketServer::StartService(WORD wServicePort, WORD wLinkCountLimit)
 		m_SocketNotifyWork.Init();
 
 		//detect work
-		SetTimer(TIME_DETECT_ID, TIME_DETECT_ELAPSE, [&]()
+		SetTimer(TIME_DETECT_ID, TIME_DETECT_ELAPSE, true, [&]()
 		{
 			//OnTimerDetect();
 		});

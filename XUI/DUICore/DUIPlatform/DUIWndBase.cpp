@@ -422,7 +422,57 @@ void CDUIWndBase::SetTag(UINT_PTR pTag)
 
 bool CDUIWndBase::SetTimer(CDUIPropertyObject *pPropObj, UINT uTimerID, UINT uElapse)
 {
-	return false;
+	ASSERT(pPropObj != NULL);
+	ASSERT(uElapse > 0);
+	if (NULL == pPropObj || 0 == uElapse) return false;
+
+	for (int n = 0; n < m_vecTimers.size(); n++)
+	{
+		auto &TimerInfo = m_vecTimers[n];
+		if (TimerInfo.pPropObj == pPropObj
+			&& TimerInfo.hWnd == m_hWnd
+			&& TimerInfo.nLocalID == uTimerID)
+		{
+			if (TimerInfo.bKilled == true)
+			{
+				UINT uWinTimer = GenerateWinTimerID();
+				TimerInfo.uWinTimer = uWinTimer;
+				TimerInfo.bKilled = false;
+				CDUIGlobal::GetInstance()->CMMTimerPower::SetTimer(uWinTimer, uElapse, true, [=]()
+				{
+					AsyncTask([=]()
+					{
+						OnTimer(uWinTimer, 0);
+					});
+				}, pPropObj);
+
+				return true;
+			}
+
+			return false;
+		}
+	}
+
+	DuiTimerInfo TimerInfo;
+	TimerInfo.hWnd = m_hWnd;
+	TimerInfo.pPropObj = pPropObj;
+	TimerInfo.pControl = MMInterfaceHelper(CDUIControlBase, pPropObj);
+	TimerInfo.nLocalID = uTimerID;
+	TimerInfo.bKilled = false;
+
+	UINT uWinTimer = GenerateWinTimerID();
+	TimerInfo.uWinTimer = uWinTimer;
+	CDUIGlobal::GetInstance()->CMMTimerPower::SetTimer(uWinTimer, uElapse, true, [=]()
+	{
+		AsyncTask([=]() 
+		{
+			OnTimer(uWinTimer, 0);
+		});
+	}, pPropObj);
+
+	m_vecTimers.push_back(TimerInfo);
+
+	return true;
 }
 
 bool CDUIWndBase::FindTimer(CDUIPropertyObject *pPropObj, UINT uTimerID)
@@ -443,17 +493,56 @@ bool CDUIWndBase::FindTimer(CDUIPropertyObject *pPropObj, UINT uTimerID)
 
 bool CDUIWndBase::KillTimer(CDUIPropertyObject *pPropObj, UINT uTimerID)
 {
+	ASSERT(pPropObj != NULL);
+	if (NULL == pPropObj) return false;
+
+	for (int n = 0; n < m_vecTimers.size(); n++)
+	{
+		auto &TimerInfo = m_vecTimers[n];
+		if (TimerInfo.pPropObj == pPropObj
+			&& TimerInfo.hWnd == m_hWnd
+			&& TimerInfo.nLocalID == uTimerID)
+		{
+			if (TimerInfo.bKilled == false)
+			{
+				CDUIGlobal::GetInstance()->CMMTimerPower::KillTimer(TimerInfo.uWinTimer, pPropObj);
+
+				TimerInfo.bKilled = true;
+				m_vecTimers.erase(m_vecTimers.begin() + n);
+
+				return true;
+			}
+		}
+	}
+
 	return false;
 }
 
 bool CDUIWndBase::KillTimer(CDUIPropertyObject *pPropObj)
 {
+	ASSERT(pPropObj != NULL);
+	if (NULL == pPropObj) return false;
+
+	CDUIGlobal::GetInstance()->CMMTimerPower::KillTimerAll(pPropObj);
+	m_vecTimers.erase(std::remove_if(m_vecTimers.begin(), m_vecTimers.end(), [=](const DuiTimerInfo &TimerInfo) 
+	{
+		return TimerInfo.pPropObj == pPropObj;
+	}), m_vecTimers.end());
+
 	return false;
 }
 
 bool CDUIWndBase::RemoveAllTimer()
 {
-	return false;
+	for (auto &TimerInfo : m_vecTimers)
+	{
+		CDUIGlobal::GetInstance()->CMMTimerPower::KillTimerAll(TimerInfo.pPropObj);
+	}
+	
+	m_vecTimers.clear();
+	m_TimerStore = {};
+
+	return true;
 }
 
 bool CDUIWndBase::AsyncTask(std::function<void()> pFunc)
@@ -2259,6 +2348,31 @@ void CDUIWndBase::OnDuiWndAnimateFinish(const DuiNotify &Notify)
 	}
 
 	return;
+}
+
+UINT CDUIWndBase::GenerateWinTimerID()
+{
+	for (;;)
+	{
+		m_uTimerID = (m_uTimerID + 1) % 0xFFFFFFFF;
+		if (0 == m_uTimerID) m_uTimerID = 1989;
+
+		bool bUsed = false;
+		for (int n = 0; n < (int)m_vecTimers.size(); n++)
+		{
+			const DuiTimerInfo &TimerInfo = m_vecTimers[n];
+			if (false == TimerInfo.bKilled && TimerInfo.uWinTimer == m_uTimerID)
+			{
+				bUsed = true;
+
+				break;
+			}
+		}
+		if (false == bUsed)
+		{
+			return m_uTimerID;
+		}
+	}
 }
 
 void CDUIWndBase::OnDuiDelayDelete()
