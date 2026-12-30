@@ -2991,11 +2991,14 @@ void CDUIListViewCtrl::CalcShowItemOnTileTypeH()
 			continue;
 		}
 
+		int nItemFixedWidth = pItem->GetFixedWidth();
+		int nItemFixedHeight = pItem->GetFixedHeight();
+
 		//item.cx == 0
 		if (szItem.cx <= 0)
 		{
 			if (false == IsAutoCalcWidth()
-				&& nLeftFrom + pItem->GetFixedWidth() > rcItemRange.right
+				&& nLeftFrom + nItemFixedWidth > rcItemRange.right
 				&& nLeftFrom > rcItemRange.left + nLeftOffset)
 			{
 				nLeftFrom = rcItemRange.left + nLeftOffset;
@@ -3014,17 +3017,17 @@ void CDUIListViewCtrl::CalcShowItemOnTileTypeH()
 		int nTopOffset = (IsTopFromRange() ? 0 : GetChildPaddingV() / 2);
 		int nTop = rcItemRange.top + nRow * m_nHeightRow + nTopOffset - szScrollPos.cy;
 		int nBottom = nTop;
-		if (pItem->GetFixedHeight() <= 0)
+		if (nItemFixedHeight <= 0)
 		{
 			nBottom += m_nHeightRow - GetChildPaddingV();
 		}
-		else if (IsAutoCalcWidth())
+		else if (IsAutoCalcWidth() || VertAlign_Bottom == pItem->GetVertAlignType())
 		{
 			nBottom = rcItemRange.bottom - (IsTopFromRange() ? 0 : GetChildPaddingV() / 2);
 		}
 		else
 		{
-			nBottom += pItem->GetFixedHeight();
+			nBottom += nItemFixedHeight;
 		}
 
 		CDUIRect rcModal = rcItemRange;
@@ -3035,7 +3038,7 @@ void CDUIListViewCtrl::CalcShowItemOnTileTypeH()
 		if (szItem.cx <= 0)
 		{
 			rcModal.left = nLeftFrom;
-			rcModal.right = rcModal.left + pItem->GetFixedWidth();
+			rcModal.right = rcModal.left + nItemFixedWidth;
 			nLeftFrom = rcModal.right + GetChildPaddingH();
 		}
 		else
@@ -3118,11 +3121,14 @@ void CDUIListViewCtrl::CalcShowItemOnTileTypeV()
 			continue;
 		}
 
+		int nItemFixedWidth = pItem->GetFixedWidth();
+		int nItemFixedHeight = pItem->GetFixedHeight();
+
 		//item.cy == 0
 		if (szItem.cy <= 0)
 		{
 			if (false == IsAutoCalcHeight()
-				&& nTopFrom + pItem->GetFixedHeight() > rcItemRange.bottom
+				&& nTopFrom + nItemFixedHeight > rcItemRange.bottom
 				&& nTopFrom > rcItemRange.top + nTopOffset)
 			{
 				nTopFrom = rcItemRange.top + nTopOffset;
@@ -3141,7 +3147,7 @@ void CDUIListViewCtrl::CalcShowItemOnTileTypeV()
 		int nLeftOffset = (IsLeftFromRange() ? 0 : GetChildPaddingH() / 2);
 		int nLeft = rcItemRange.left + nColumn * m_nWidthColumn + nLeftOffset - szScrollPos.cx;
 		int nRight = nLeft;
-		if (pItem->GetFixedWidth() <= 0)
+		if (nItemFixedWidth <= 0)
 		{
 			nRight += m_nWidthColumn - GetChildPaddingH();
 		}
@@ -3151,7 +3157,7 @@ void CDUIListViewCtrl::CalcShowItemOnTileTypeV()
 		}
 		else
 		{
-			nRight += pItem->GetFixedWidth();
+			nRight += nItemFixedWidth;
 		}
 
 		CDUIRect rcModal = rcItemRange;
@@ -3162,7 +3168,7 @@ void CDUIListViewCtrl::CalcShowItemOnTileTypeV()
 		if (szItem.cy <= 0)
 		{
 			rcModal.top = nTopFrom;
-			rcModal.bottom = rcModal.top + pItem->GetFixedHeight();
+			rcModal.bottom = rcModal.top + nItemFixedHeight;
 			nTopFrom = rcModal.bottom + GetChildPaddingV();
 		}
 		else

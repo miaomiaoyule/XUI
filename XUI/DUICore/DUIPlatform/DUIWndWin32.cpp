@@ -566,7 +566,6 @@ LRESULT CDUIWndWin32::SendMessage(UINT uMsg, WPARAM wParam /*= 0*/, LPARAM lPara
 
 LRESULT CDUIWndWin32::PostMessage(UINT uMsg, WPARAM wParam /*= 0*/, LPARAM lParam /*= 0*/)
 {
-	ASSERT(::IsWindow(m_hWnd));
 	return ::PostMessage(m_hWnd, uMsg, wParam, lParam);
 }
 
