@@ -142,6 +142,7 @@ public:
 	virtual void SetIconExpandRightPadding(int nX);
 	virtual bool IsHasExpandMenu();
 	virtual void SetHasExpandMenu(bool bHasExpandMenu);
+	virtual CMMString GetExpandMenuDuiName();
 
 	//message
 protected:
@@ -205,9 +206,13 @@ public:
 	//menu
 	virtual int GetMenuItemCount() const;
 	virtual bool InsertMenuItem(CDUIMenuItemCtrl *pMenuItem, int nPos = -1);
+	virtual bool RemoveMenuItem(CDUIMenuItemCtrl *pMenuItem);
 	virtual CDUIMenuItemCtrl * GetMenuItem(int nIndex) const;
 	virtual CDUIMenuItemCtrl * FindMenuItem(UINT uCtrlID);
 	virtual void CheckMenu(int nIndex);
+	bool Remove(CDUIControlBase *pControl) override;
+	bool RemoveAt(int nIndex) override;
+	void RemoveAll() override;
 
 	//refresh
 	void RefreshView() override;

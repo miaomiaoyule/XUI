@@ -1041,6 +1041,60 @@ bool CDUIGlobal::SaveProject()
 
 	if (m_strProjectPath.empty() || m_strProjectName.empty()) return false;
 
+	//remove unuse expand menu
+	auto vecDui = m_vecDui;
+	for (auto DuiItem : vecDui)
+	{
+		if (DuiType_Menu != DuiItem.DuiType || -1 == DuiItem.strName.find(CMMString(Dui_Resource_Key_SubMenu))) continue;
+
+		bool bFound = false;
+		for (int n = 0; n < m_vecDui.size(); n++)
+		{
+			tagDuiFile DuiItemSub = m_vecDui[n];
+			if (DuiType_Menu != DuiItemSub.DuiType || -1 != DuiItemSub.strName.find(CMMString(Dui_Resource_Key_SubMenu))) continue;
+
+			std::function<bool(CMMString)> pFuncFindExpandMenu;
+			pFuncFindExpandMenu = [=, &pFuncFindExpandMenu, &bFound](CMMString strDuiName) -> bool
+			{
+				CDUIControlBase *pRootCtrl = LoadDui(strDuiName);
+				CDUIMenuCtrl *pRootMenuCtrl = MMInterfaceHelper(CDUIMenuCtrl, pRootCtrl);
+				if (NULL == pRootMenuCtrl)
+				{
+					MMSafeDelete(pRootCtrl);
+					return false;
+				}
+
+				for (int i = 0; i < pRootMenuCtrl->GetMenuItemCount(); i++)
+				{
+					CDUIMenuItemCtrl *pMenuItemCtrl = pRootMenuCtrl->GetMenuItem(i);
+					if (NULL == pMenuItemCtrl || false == pMenuItemCtrl->IsHasExpandMenu()) continue;
+
+					CMMString strExpand = pMenuItemCtrl->GetExpandMenuDuiName();
+					if (DuiItem.strName == strExpand || pFuncFindExpandMenu(strExpand))
+					{
+						bFound = true;
+
+						break;
+					}
+				}
+
+				MMSafeDelete(pRootCtrl);
+
+				return bFound;
+			};
+			if (pFuncFindExpandMenu(DuiItemSub.strName))
+			{
+				bFound = true;
+
+				break;
+			}
+		}
+		if (false == bFound)
+		{
+			RemoveDui(DuiItem.strName);
+		}
+	}
+
 	return CDUIXmlPack::SaveProject(m_strProjectPath, m_strProjectName, m_mapResourceFont, \
 		m_mapResourceImage, m_mapResourceColor, m_vecDui, m_mapWnd, m_strFontResDefault);
 }

@@ -649,6 +649,11 @@ void CDUIMenuItemCtrl::SetHasExpandMenu(bool bHasExpandMenu)
 	return;
 }
 
+CMMString CDUIMenuItemCtrl::GetExpandMenuDuiName()
+{
+	return m_AttributeExpandViewDuiName.GetValue();
+}
+
 bool CDUIMenuItemCtrl::OnDuiLButtonUp(const CDUIPoint &pt, const DuiMessage &Msg)
 {
 	bool bClick = (m_cbControlStatus & ControlStatus_Pushed);
@@ -986,6 +991,11 @@ bool CDUIMenuCtrl::InsertMenuItem(CDUIMenuItemCtrl *pMenuItem, int nPos)
 	return InsertChild(pMenuItem, nPos);
 }
 
+bool CDUIMenuCtrl::RemoveMenuItem(CDUIMenuItemCtrl *pMenuItem)
+{
+	return Remove(pMenuItem);
+}
+
 CDUIMenuItemCtrl * CDUIMenuCtrl::GetMenuItem(int nIndex) const
 {
 	return GetChildAt(nIndex);
@@ -1014,6 +1024,39 @@ void CDUIMenuCtrl::CheckMenu(int nIndex)
 	}
 
 	return;
+}
+
+bool CDUIMenuCtrl::Remove(CDUIControlBase *pControl)
+{
+	MMInterfaceHelper(CDUIMenuItemCtrl, pControl, pItem);
+	if (NULL == pItem) return false;
+
+	pItem->SetHasExpandMenu(false);
+
+	return __super::Remove(pControl);
+}
+
+bool CDUIMenuCtrl::RemoveAt(int nIndex)
+{
+	CDUIMenuItemCtrl *pItem = GetChildAt(nIndex);
+	if (NULL == pItem) return false;
+
+	pItem->SetHasExpandMenu(false);
+
+	return __super::RemoveAt(nIndex);
+}
+
+void CDUIMenuCtrl::RemoveAll()
+{
+	for (int i = 0; i < GetChildCount(); i++)
+	{
+		CDUIMenuItemCtrl *pItem = GetChildAt(i);
+		if (NULL == pItem) continue;
+
+		pItem->SetHasExpandMenu(false);
+	}
+
+	return __super::RemoveAll();
 }
 
 void CDUIMenuCtrl::RefreshView()
