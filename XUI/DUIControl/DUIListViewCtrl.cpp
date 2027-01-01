@@ -278,17 +278,27 @@ void CDUIListViewCtrl::RefreshView()
 	}
 
 	//auto width height
-	if (IsAutoCalcWidth()
-		&& GetTotalRange().cx != GetFixedWidth()
-		&& DuiDpiScaleBackCtrl(GetTotalRange().cx) != DuiDpiScaleBackCtrl(GetFixedWidth()))
+	if (IsAutoCalcWidth())
 	{
-		SetFixedWidth(DuiDpiScaleBackCtrl(GetTotalRange().cx));
+		CDUIRect rcInset = GetRangeInset();
+		int nWidthAuto = GetTotalRange().cx + rcInset.left + rcInset.right;
+		int nWidthFixed = GetFixedWidth();
+		if (nWidthAuto != nWidthFixed
+			&& DuiDpiScaleBackCtrl(nWidthAuto) != DuiDpiScaleBackCtrl(nWidthFixed))
+		{
+			SetFixedWidth(DuiDpiScaleBackCtrl(nWidthAuto));
+		}
 	}
-	if (IsAutoCalcHeight() 
-		&& GetTotalRange().cy != GetFixedHeight()
-		&& DuiDpiScaleBackCtrl(GetTotalRange().cy) != DuiDpiScaleBackCtrl(GetFixedHeight()))
+	if (IsAutoCalcHeight())
 	{
-		SetFixedHeight(DuiDpiScaleBackCtrl(GetTotalRange().cy));
+		CDUIRect rcInset = GetRangeInset();
+		int nHeightAuto = GetTotalRange().cy + rcInset.top + rcInset.bottom;
+		int nHeightFixed = GetFixedHeight();
+		if (nHeightAuto != nHeightFixed
+			&& DuiDpiScaleBackCtrl(nHeightAuto) != DuiDpiScaleBackCtrl(nHeightFixed))
+		{
+			SetFixedHeight(DuiDpiScaleBackCtrl(nHeightAuto));
+		}
 	}
 
 	CDUIControlBase::RefreshView();
